@@ -22,6 +22,78 @@ void tp_audio_set_volumes(float sfx, float music);
 int tp_audio_cd_play(const char *path, int loop); void tp_audio_cd_stop(void);
 BOOL tp_launcher_run(void);
 #include "app_spec.h"
+/* The crash log (the launch window's Game page: "Keep a crash log", on unless turned off): the game's own failure is
+ * shown at once; a crash on a signal is noted in <data>/crash-logs/.session and shown at the next start (crash_log.m does
+ * the text, the folder and the window). */
+#define CRASHLOG_GAME @"Theme Park"
+#define CRASHLOG_REPO @"Joshspeakman/OpenPark"
+#define CRASHLOG_NO_HOST
+#include "crash_log.m"
+#include <signal.h>
+#include <fcntl.h>
+static int crash_fd = -1; static char crash_session[1100];
+static void crash_signal(int sig)
+{
+    if (crash_fd >= 0) { char b[24] = "signal "; int n = 7; if (sig >= 10) b[n++] = (char)('0' + sig / 10); b[n++] = (char)('0' + sig % 10); b[n++] = '\n'; write(crash_fd, b, (size_t)n); }
+    signal(sig, SIG_DFL); raise(sig);
+}
+static void crash_clean_exit(void) { if (crash_session[0]) unlink(crash_session); }   /* ended without a crash */
+static void crash_session_begin(NSString *root)
+{
+    if (![NSUserDefaults.standardUserDefaults boolForKey:@"CrashLog"]) return;
+    NSString *dir = [root stringByAppendingPathComponent:@"crash-logs"];
+    [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+    snprintf(crash_session, sizeof crash_session, "%s", [dir stringByAppendingPathComponent:@".session"].fileSystemRepresentation);
+    crash_fd = open(crash_session, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+    if (crash_fd < 0) { crash_session[0] = 0; return; }
+    dprintf(crash_fd, "start %ld\n", (long)time(0));
+    atexit(crash_clean_exit);
+    struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_handler = crash_signal; sigemptyset(&sa.sa_mask);
+    int sigs[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP};
+    for (unsigned k = 0; k < sizeof sigs / sizeof *sigs; k++) sigaction(sigs[k], &sa, 0);
+}
+static NSString *crash_options(void)
+{
+    NSUserDefaults *u = NSUserDefaults.standardUserDefaults;
+    return [NSString stringWithFormat:@"%@, %@, speed %.2gx, pixels %ld, pacing %@", [u boolForKey:@"StartFullScreen"] ? @"full screen" : @"window",
+            [u boolForKey:@"StartHiRes"] ? @"640x480" : @"320x200", [u doubleForKey:@"Cycles"] / 10000, (long)[u integerForKey:@"SmoothPixels"], [u boolForKey:@"SteadyPacing"] ? @"steady" : @"DOSBox"];
+}
+static NSString *crash_build(void)
+{
+    NSDictionary *i = NSBundle.mainBundle.infoDictionary; NSString *c = i[@"TPBuiltCommit"];
+    return c.length ? [c substringToIndex:MIN(c.length, (NSUInteger)12)] : i[@"CFBundleShortVersionString"] ?: @"local build";
+}
+static NSArray<NSString *> *crash_log_lines(NSString *root)   /* the last session in theme-park.log */
+{
+    NSString *t = [NSString stringWithContentsOfFile:[root stringByAppendingPathComponent:@"theme-park.log"] encoding:NSUTF8StringEncoding error:nil] ?: @"";
+    NSRange r = [t rangeOfString:@"--- Theme Park started" options:NSBackwardsSearch];
+    return [(r.location == NSNotFound ? t : [t substringFromIndex:r.location]) componentsSeparatedByString:@"\n"];
+}
+static void crash_report(NSString *root, NSString *ended, NSString *error, NSString *system, NSTimeInterval played)
+{
+    NSMutableArray *out = crashlog_head(crash_build(), crash_options(), ended);
+    if (error.length) [out addObject:[@"  Error: " stringByAppendingString:error]];
+    if (played > 0) [out addObject:[NSString stringWithFormat:@"  Played: %.0f s", played]];
+    if (system) { [out addObject:@""]; [out addObject:system]; }
+    NSString *text = crashlog_finish(out, crash_log_lines(root));
+    NSString *file = crashlog_save(text, root, @"crash");
+    crashlog_present(@"Theme Park stopped unexpectedly.", text, file);
+}
+/* At start: the last run crashed on a signal (its session file says so): its log, once. */
+static void crash_last_session(NSString *root)
+{
+    NSString *f = [root stringByAppendingPathComponent:@"crash-logs/.session"];
+    NSString *s = [NSString stringWithContentsOfFile:f encoding:NSUTF8StringEncoding error:nil];
+    if (!s) return;
+    [NSFileManager.defaultManager removeItemAtPath:f error:nil];
+    long start = 0, sig = 0;
+    for (NSString *l in [s componentsSeparatedByString:@"\n"]) { NSArray *w = [l componentsSeparatedByString:@" "]; if (w.count < 2) continue;
+        if ([w[0] isEqual:@"start"]) start = [w[1] longLongValue]; else if ([w[0] isEqual:@"signal"]) sig = [w[1] longLongValue]; }
+    if (!sig || ![NSUserDefaults.standardUserDefaults boolForKey:@"CrashLog"]) return;   /* (no signal: ended some other way, a force quit) */
+    NSDate *began = [NSDate dateWithTimeIntervalSince1970:start];
+    crash_report(root, [NSString stringWithFormat:@"Last time, crashed on signal %ld (%s)", sig, sig < NSIG ? sys_signame[sig] : "?"], nil,
+                 crashlog_system_summary_for(@(getprogname()), began), 0);
+}
 struct Ctx;
 void tp_select_code(int (*dispatch)(struct Ctx *), void (*init)(void));
 int tp_dispatch(struct Ctx *); void tp_dispatch_init(void);
@@ -1097,6 +1169,10 @@ static void *game_thread(void *arg) {
 }
 
 - (void)fail:(NSString *)message {
+    if ([NSUserDefaults.standardUserDefaults boolForKey:@"CrashLog"]) {   /* the crash log: the game's own failure, shown now */
+        crash_report(dataRoot(), @"the game reported an error", @(tp_host_status()), nil, 0);
+        [NSApp terminate:nil]; return;
+    }
     NSAlert *a = [NSAlert new];
     a.messageText = @"Theme Park stopped";
     a.informativeText = message;
@@ -1131,7 +1207,9 @@ static void *game_thread(void *arg) {
     }
     BOOL selfTest = NSProcessInfo.processInfo.environment[@"TP_TEST"].length > 0 || NSProcessInfo.processInfo.environment[@"TP_CONTROL"].length > 0;
     if (NSProcessInfo.processInfo.environment[@"TP_LAUNCHER_SHOT"]) { tp_launcher_run(); [NSApp terminate:nil]; return; }
+    if (!selfTest) crash_last_session(root);                             /* the crash log: the last run's crash first */
     if (!selfTest && !tp_launcher_run()) { [NSApp terminate:nil]; return; }
+    if (!selfTest) crash_session_begin(root);
     if (!getenv("TP_CYCLES")) tp_host_set_cycles([u doubleForKey:@"Cycles"]);
     if ([u boolForKey:@"PlayIntro"] && !getenv("TP_SKIP_INTRO")) _intro = getenv("TP_IMAGE_DIR") ? [@(getenv("TP_IMAGE_DIR")) stringByAppendingPathComponent:@"INTRO.TPIMG"] : [NSBundle.mainBundle pathForResource:@"INTRO" ofType:@"TPIMG"];
     [NSFileManager.defaultManager createDirectoryAtPath:_saves withIntermediateDirectories:YES attributes:nil error:nil];

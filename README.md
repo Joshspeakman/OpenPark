@@ -174,6 +174,17 @@ python3 tools/extras.py --list                                            # what
 - **Untested areas:** about half the game's functions have run in testing so far. The audit lists the areas not
   yet exercised (a full Sim or Business year, the stock market, the world map, weather, every breakdown).
 
+## Crash log
+
+The launch window's **Crash Log** row (Game page) ("Keep a crash log") is on unless you turn it off. When the game stops
+unexpectedly, a short log is saved in `~/Games/ThemeParkNative`'s `crash-logs` folder (the newest 20 are kept) and shown to you,
+with Copy, Show the file and **Send report…**. It holds the game and its build, how it ended, where it stopped, your
+macOS version and Mac model, the display options and the end of the session log. Nothing personal is collected: the
+home folder, account and computer names, drive names and network addresses are removed, and no files or game media are
+included. Nothing is sent on its own: Send report opens a GitHub issue page with the text filled in, which you read and
+submit yourself (it needs a GitHub account). With the setting off, crashes are handled as before. (The Mac app for
+now; the Windows and Linux apps do not have it yet.)
+
 ## How it works
 
 - **The executables:** the game ships DOS/4GW LE executables. `tools/` parses them, surveys the code and lifts

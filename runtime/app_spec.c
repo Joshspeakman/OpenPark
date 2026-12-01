@@ -42,6 +42,16 @@ static const TpRow r_intro = {"Intro", "PlayIntro", TP_ROW_BOOL, N(c_intro), c_i
 static const TpRow r_lang = {"Language", "Language", TP_ROW_CHOICE, N(c_lang), c_lang};
 static const TpRow r_pacing = {"Frame Pacing", "SteadyPacing", TP_ROW_BOOL, N(c_pacing), c_pacing};
 static const TpRow r_files = {"Saved Parks", NULL, TP_ROW_FILES, 0, NULL, "Your saved parks' folder", FOLDER};
+#ifdef __APPLE__   /* the crash log (platform/macos/crash_log.m): on unless turned off; what it keeps is the Game page's footnote */
+static const TpChoice c_crash[] = {{1, "Keep a crash log", "Nothing personal; sent only if you press Send report"}, {0, "Off", "No log is kept or shown"}};
+static const TpRow r_crash = {"Crash Log", "CrashLog", TP_ROW_BOOL, N(c_crash), c_crash};
+#define CRASH_ROW &r_crash,
+#define CRASH_NOTE {"Crash log: if the game stops unexpectedly, a short log is kept: the game, its version, the error, your macOS and Mac model.", \
+    "Nothing personal is collected. The log is shown to you, and nothing is sent unless you press Send report."}
+#else
+#define CRASH_ROW
+#define CRASH_NOTE {0, 0}
+#endif
 
 /* ---- Display ---- */
 #ifdef __APPLE__
@@ -130,14 +140,14 @@ static const TpRow r_mapsize = {"Map Size", "FreeMapSize", TP_ROW_CHOICE, N(c_ma
 static const TpRow r_bus = {"Bus Size", "FreeBus", TP_ROW_CHOICE, N(c_bus), c_bus};
 
 /* ---- pages, tickets, tiles ---- */
-static const TpRow *const p_game[] = {&r_speed, &r_intro, &r_lang, &r_pacing, &r_files};
+static const TpRow *const p_game[] = {&r_speed, &r_intro, &r_lang, &r_pacing, CRASH_ROW &r_files};
 static const TpRow *const p_display[] = {&r_screen, &r_start, &r_aspect, &r_wide, &r_panel, &r_pixels, &r_pointer, &r_zoomed, &r_videos};
 static const TpRow *const p_sound[] = {&r_sound, &r_music, &r_effects, &r_musicpage, &r_effectpage};
 static const TpRow *const p_free[] = {&r_rules, &r_ramp, &r_visitors, &r_mapsize, &r_bus};
 static const TpRow *const p_music[] = {&r_musictype, &r_soundbank, &r_ridemusic, &r_ridetunes, &r_parktune};
 static const TpRow *const p_effects[] = {&r_gamesnd, &r_syssnd, &r_ewvol, &r_ewgap, &r_tillvol, &r_tillgap};
 static const TpPage pages[TP_NPAGES] = {
-    {"Game", -1, N(p_game), p_game},
+    {"Game", -1, N(p_game), p_game, CRASH_NOTE},
     {"Display", -1, N(p_display), p_display},
     {"Sound", -1, N(p_sound), p_sound},
     {"Free Mode", -1, N(p_free), p_free, {"For new sandbox parks (Sim Level Sandbox); other parks play by the game's rules.",
@@ -169,7 +179,7 @@ static const TpDefault defaults[] = {
     {"SoundVolume", 1.0}, {"MusicVolume", 0.8}, {"MusicType", 0}, {"RideVideos", 1}, {"Sound", 1, 1}, {"Cycles", 15000}, {"PlayIntro", 1, 1},
     {"Widescreen", 1, 1}, {"NativePasses", 1, 1}, {"GrossOutGap", 0}, {"PurchaseGap", 0}, {"RideMusic", 1, 1}, {"ParkTune", 0},
     {"FreeVisitors", 0}, {"FreeBus", 0}, {"FreeMapSize", 64}, {"FreeRules", 0}, {"FreeRamp", 60}, {"SteadyPacing", 1, 1}, {"PanelScale", 0.75},
-    {"GameSoundVolume", 1.0}, {"SystemSoundVolume", 1.0}, {"EwVolume", 1.0}, {"PurchaseVolume", 1.0}};
+    {"GameSoundVolume", 1.0}, {"SystemSoundVolume", 1.0}, {"EwVolume", 1.0}, {"PurchaseVolume", 1.0}, {"CrashLog", 1, 1}};
 
 /* ---- the game's ride types and tunes ---- */
 static const char *const ride_types[TP_RIDE_TYPES] = {"Flight Sim", "Tree House", "Pirate Boat", "Plane Flyer", "Maze", "Ghost House",
