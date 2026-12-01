@@ -32,6 +32,7 @@ BOOL tp_launcher_run(void);
 #include <signal.h>
 #include <fcntl.h>
 static int crash_fd = -1; static char crash_session[1100];
+static NSString *crash_options(void); static NSString *crash_build(void);
 static void crash_signal(int sig)
 {
     if (crash_fd >= 0) { char b[24] = "signal "; int n = 7; if (sig >= 10) b[n++] = (char)('0' + sig / 10); b[n++] = (char)('0' + sig % 10); b[n++] = '\n'; write(crash_fd, b, (size_t)n); }
@@ -51,6 +52,7 @@ static void crash_session_begin(NSString *root)
     struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_handler = crash_signal; sigemptyset(&sa.sa_mask);
     int sigs[] = {SIGSEGV, SIGBUS, SIGILL, SIGFPE, SIGABRT, SIGTRAP};
     for (unsigned k = 0; k < sizeof sigs / sizeof *sigs; k++) sigaction(sigs[k], &sa, 0);
+    crashlog_watch(root, [root stringByAppendingPathComponent:@"theme-park.log"], crash_build(), crash_options());   /* shown at the crash, not the next start */
 }
 static NSString *crash_options(void)
 {
@@ -91,8 +93,10 @@ static void crash_last_session(NSString *root)
         if ([w[0] isEqual:@"start"]) start = [w[1] longLongValue]; else if ([w[0] isEqual:@"signal"]) sig = [w[1] longLongValue]; }
     if (!sig || ![NSUserDefaults.standardUserDefaults boolForKey:@"CrashLog"]) return;   /* (no signal: ended some other way, a force quit) */
     NSDate *began = [NSDate dateWithTimeIntervalSince1970:start];
-    crash_report(root, [NSString stringWithFormat:@"Last time, crashed on signal %ld (%s)", sig, sig < NSIG ? sys_signame[sig] : "?"], nil,
-                 crashlog_system_summary_for(@(getprogname()), began), 0);
+    NSString *ips = crashlog_ips_path(@(getprogname()), 0, began);
+    NSString *runtime = [NSString stringWithFormat:@"WHAT HAPPENED\n  Last time, Theme Park crashed on signal %ld (%s).\n", sig, sig < NSIG ? sys_signame[sig] : "?"];
+    NSArray *r = crashlog_report(crash_build(), crash_options(), @"Last time, Theme Park stopped unexpectedly.", runtime, ips ? crashlog_apple_text(ips, crash_build()) : nil, crash_log_lines(root));
+    crashlog_present_report(@"Last time, Theme Park stopped unexpectedly.", r[0], r[1], crashlog_save(r[0], root, @"crash"));
 }
 struct Ctx;
 void tp_select_code(int (*dispatch)(struct Ctx *), void (*init)(void));
