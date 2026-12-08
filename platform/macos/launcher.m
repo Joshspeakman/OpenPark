@@ -355,11 +355,11 @@ void tp_ride_tunes_window(NSWindow *parent) {
  * nightly here); "update" fetches it into a worktree of that checkout and builds and installs the app from it, the
  * game files, saves and settings kept. The launcher asks GitHub in the background each time it opens. (After the
  * other ports' launchers: freedom-force-macos recomp/host/launcher.m.) */
-enum { UPD_NONE, UPD_CHECKING, UPD_CURRENT, UPD_AVAILABLE, UPD_ERROR };
+enum { UPD_NONE, UPD_CHECKING, UPD_CURRENT, UPD_AVAILABLE, UPD_ERROR, UPD_MISSING };   /* MISSING: GitHub answered, nothing to update to */
 static NSString *short_commit(NSString *c) { return c.length > 7 ? [c substringToIndex:7] : (c ?: @""); }
 static NSString *update_label(int st) {
     return st == UPD_CHECKING ? @"Checking…" : st == UPD_CURRENT ? @"Up to Date" : st == UPD_AVAILABLE ? @"Update Available"
-         : st == UPD_ERROR ? @"Couldn't Check" : @"Not Available";
+         : st == UPD_ERROR ? @"Couldn't Check" : st == UPD_MISSING ? @"Not on GitHub" : @"Not Available";
 }
 static NSString *update_note(int st, NSString *branch, NSString *built, NSString *latest) {
     switch (st) {
@@ -367,6 +367,8 @@ static NSString *update_note(int st, NSString *branch, NSString *built, NSString
     case UPD_CURRENT: return [NSString stringWithFormat:@"%@ %@ · → checks again", branch, short_commit(built)];
     case UPD_AVAILABLE: return [NSString stringWithFormat:@"%@ → %@ · press to update", short_commit(built), short_commit(latest)];
     case UPD_ERROR: return @"GitHub couldn't be reached · → tries again";
+    case UPD_MISSING: return [branch isEqualToString:@"release"] ? @"No release on GitHub has this app's download yet · → checks again"
+                                                                 : [NSString stringWithFormat:@"The %@ branch isn't on GitHub · → checks again", branch];
     default: return @"This copy wasn't built from the GitHub repository";
     }
 }
@@ -640,12 +642,12 @@ static void icon(NSInteger g, NSRect b, NSColor *c) {
     _ustate = UPD_CHECKING; self.needsDisplay = YES;
     NSString *u = _updater, *built = _built; __weak TPLaunchView *me = self;
     if (NSProcessInfo.processInfo.environment[@"TP_LAUNCHER_SHOT"]) {   /* (development: the result in the image) */
-        NSString *l = update_check(u); _latest = l; _ustate = !l ? UPD_ERROR : [l isEqual:built] ? UPD_CURRENT : UPD_AVAILABLE; return;
+        NSString *l = update_check(u); _latest = l; _ustate = !l ? UPD_ERROR : [l isEqual:@"(missing)"] ? UPD_MISSING : [l isEqual:built] ? UPD_CURRENT : UPD_AVAILABLE; return;
     }
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         NSString *l = update_check(u);
         on_main(^{ TPLaunchView *v = me; if (!v) return;
-            v->_latest = l; v->_ustate = !l ? UPD_ERROR : [l isEqual:built] ? UPD_CURRENT : UPD_AVAILABLE; v.needsDisplay = YES; });
+            v->_latest = l; v->_ustate = !l ? UPD_ERROR : [l isEqual:@"(missing)"] ? UPD_MISSING : [l isEqual:built] ? UPD_CURRENT : UPD_AVAILABLE; v.needsDisplay = YES; });
     });
 }
 - (void)runUpdate {

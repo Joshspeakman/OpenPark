@@ -179,7 +179,9 @@ if [[ -n $U_REPO ]] && git -C "$U_REPO" remote get-url origin >/dev/null 2>&1; t
 set -euo pipefail
 REPO=$(printf '%q' "$U_REPO"); BRANCH=$UPD_BRANCH; W="\$REPO/build/update-\$BRANCH"
 export GIT_TERMINAL_PROMPT=0                              # never wait for a password prompt
-if [ "\${1:-}" = --check ]; then git -C "\$REPO" ls-remote origin "refs/heads/\$BRANCH" | cut -f1; exit 0; fi
+if [ "\${1:-}" = --check ]; then                          # the commit, or "(missing)": GitHub answered, the branch isn't there
+  R="\$(git -C "\$REPO" ls-remote origin "refs/heads/\$BRANCH")" || exit 1; R="\${R%%[[:space:]]*}"; echo "\${R:-(missing)}"; exit 0
+fi
 echo "== fetching \$BRANCH from GitHub"
 git -C "\$REPO" fetch -q origin "\$BRANCH"
 git -C "\$REPO" worktree prune
