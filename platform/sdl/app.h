@@ -31,5 +31,6 @@ uint8_t *tp_card_render(int pw, int ph, float s, const char *res_dir);
 /* audio.c: the emulated Sound Blaster 16 and the General MIDI music through SDL audio. */
 int tp_audio_start(void);
 void tp_audio_stop(void);
+void tp_audio_stop_output(void);   /* (the game thread still running: the synth stays) */
 void tp_audio_set_volumes(float sfx, float music);
 #endif

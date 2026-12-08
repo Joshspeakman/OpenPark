@@ -179,7 +179,9 @@ if [[ -n $U_REPO ]] && git -C "$U_REPO" remote get-url origin >/dev/null 2>&1; t
 set -euo pipefail
 REPO=$(printf '%q' "$U_REPO"); BRANCH=$UPD_BRANCH; W="\$REPO/build/update-\$BRANCH"
 export GIT_TERMINAL_PROMPT=0                              # never wait for a password prompt
-if [ "\${1:-}" = --check ]; then git -C "\$REPO" ls-remote origin "refs/heads/\$BRANCH" | cut -f1; exit 0; fi
+if [ "\${1:-}" = --check ]; then                          # the commit, or "(missing)": GitHub answered, the branch isn't there
+  R="\$(git -C "\$REPO" ls-remote origin "refs/heads/\$BRANCH")" || exit 1; R="\${R%%[[:space:]]*}"; echo "\${R:-(missing)}"; exit 0
+fi
 echo "== fetching \$BRANCH from GitHub"
 git -C "\$REPO" fetch -q origin "\$BRANCH"
 git -C "\$REPO" worktree prune
@@ -209,8 +211,12 @@ fi
 if [[ ${TP_NO_INSTALL:-0} != 1 ]]; then
   echo "== installing"
   mkdir -p "$DEST"
+  # copied in beside the installed app and swapped in only when the copy is whole, so a copy that fails (a full disk)
+  # or an update that stops part way leaves the app that was there
+  N="$DEST/$NAME.app.new"; rm -rf "$N"
+  ditto "$APP" "$N" || { rm -rf "$N"; echo "couldn't copy the app into $DEST: the installed one is kept" >&2; exit 1; }
   if [[ -e "$DEST/$NAME.app" ]]; then mv "$DEST/$NAME.app" "$HOME/.Trash/$NAME-$(date +%s).app"; fi
-  ditto "$APP" "$DEST/$NAME.app"
+  mv "$N" "$DEST/$NAME.app"
   echo "Installed $DEST/$NAME.app (data $DATA)"
 else
   echo "Built $APP (data $DATA)"

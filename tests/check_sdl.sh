@@ -44,3 +44,10 @@ set -e
 rm -rf "$scratch"
 if [[ $rc -ne 1 || $out != *"game files were not found"* ]]; then echo "the app did not stop cleanly without game files (exit $rc):" >&2; echo "$out" >&2; exit 1; fi
 echo "the SDL app starts and stops cleanly without game files"
+case $(uname -s) in
+  MINGW*|MSYS*|CYGWIN*) ;;                       # (the file size limit that stands in for a full disk is POSIX's)
+  *) # shellcheck disable=SC2086
+     "$CC" -std=gnu11 -O1 -I runtime $SDL_CFLAGS tests/settings_save_test.c platform/sdl/settings.c runtime/app_spec.c $SDL_LIBS -lm \
+       -o build/check-sdl/settings_save
+     build/check-sdl/settings_save ;;
+esac

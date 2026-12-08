@@ -17,7 +17,7 @@
 #include <sys/mman.h>
 #include "host.h"
 int tp_audio_start(void);
-void tp_audio_stop(void);
+void tp_audio_stop(void); void tp_audio_stop_output(void);
 void tp_audio_set_volumes(float sfx, float music);
 int tp_audio_cd_play(const char *path, int loop); void tp_audio_cd_stop(void);
 BOOL tp_launcher_run(void);
@@ -1172,6 +1172,14 @@ static void *game_thread(void *arg) {
     return NULL;
 }
 
+/* The setup isn't done (no game files): the instructions, never a crash report. */
+- (void)failSetup:(NSString *)message {
+    NSAlert *a = [NSAlert new];
+    a.messageText = @"Theme Park isn't set up yet";
+    a.informativeText = message;
+    [a runModal];
+    [NSApp terminate:nil];
+}
 - (void)fail:(NSString *)message {
     if ([NSUserDefaults.standardUserDefaults boolForKey:@"CrashLog"]) {   /* the crash log: the game's own failure, shown now */
         crash_report(dataRoot(), @"the game reported an error", @(tp_host_status()), nil, 0);
@@ -1191,7 +1199,7 @@ static void *game_thread(void *arg) {
     _saves = [root stringByAppendingPathComponent:@"saves"];
     _image = getenv("TP_IMAGE_DIR") ? [@(getenv("TP_IMAGE_DIR")) stringByAppendingPathComponent:@"MAIN.TPIMG"] : [NSBundle.mainBundle pathForResource:@"MAIN" ofType:@"TPIMG"];
     if (![NSFileManager.defaultManager fileExistsAtPath:[_game stringByAppendingPathComponent:@"DATA"]] || !_image) {
-        [self fail:[NSString stringWithFormat:@"The game files were not found in %@. Run tools/build_app.sh with your Theme Park package to install them.", root]];
+        [self failSetup:[NSString stringWithFormat:@"The game files were not found in %@. Run tools/build_app.sh with your Theme Park package to install them.", root]];
         return;
     }
     setenv("TP_IMAGE", _image.fileSystemRepresentation, 1);
@@ -1690,7 +1698,7 @@ static void save_your_park(void) {
     save_your_park();
     tp_host_quit();
     if (game_started) for (int i = 0; i < 100 && !game_done; i++) usleep(10000);   /* (the game thread out first: it sends the synth MIDI) */
-    tp_audio_stop();
+    if (!game_started || game_done) tp_audio_stop(); else tp_audio_stop_output();   /* (still running: the synth stays) */
     fflush(stderr);
 }
 /* Full screen: the window borderless over the whole display, the Dock and menu bar hidden (not macOS's full-

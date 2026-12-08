@@ -123,8 +123,10 @@ if [[ $HAVE_DRIVERS == 1 && ! -e "$DATA/game/sndsetup.inf" ]]; then
   cp "$GAMEDIR/THEME.CD/SNDSETUP.INF" "$DATA/game/sndsetup.inf"
 fi
 if [[ ${TP_NO_INSTALL:-0} != 1 ]]; then
-  recycle "$DEST"
-  mkdir -p "$(dirname "$DEST")"; cp -R "$APPDIR" "$DEST"
+  # copied in beside the installed one and swapped in only when the copy is whole: a copy that fails leaves it
+  mkdir -p "$(dirname "$DEST")"; rm -rf "$DEST.new"
+  cp -R "$APPDIR" "$DEST.new" || { rm -rf "$DEST.new"; echo "couldn't copy the app to $(win "$DEST"): the installed one is kept" >&2; exit 1; }
+  recycle "$DEST"; mv "$DEST.new" "$DEST"
   START=$(cygpath -u "$APPDATA")/Microsoft/Windows/Start\ Menu/Programs
   powershell.exe -NoProfile -Command "\$s = (New-Object -ComObject WScript.Shell).CreateShortcut('$(win "$START/Theme Park.lnk")'); \$s.TargetPath = '$(win "$DEST/ThemePark.exe")'; \$s.WorkingDirectory = '$(win "$DEST")'; \$s.Save()" \
     || echo "   (no Start menu entry)"

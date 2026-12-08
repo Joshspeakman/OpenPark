@@ -211,6 +211,9 @@ int tp_audio_start(void) {
     return 0;
 }
 
+/* The output only, for a quit while the game thread is still running: it may be sending the synth MIDI, so the synth
+ * is not released under it (the process is ending). */
+void tp_audio_stop_output(void) { [engine stop]; }
 void tp_audio_stop(void) {
     [engine stop];
     engine = nil; synth = nil; cd = nil; vid = nil; cd_playing = vid_playing = 0;

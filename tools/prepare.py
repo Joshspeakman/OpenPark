@@ -67,6 +67,12 @@ def extract_installer(installer, extracted, source):
             shutil.copy2(item, source / rel)
 
 
+def check_executables(source, pins):
+    for name, expected in pins['executables'].items():
+        path = source / name
+        if not path.is_file() or path.stat().st_size != expected['size'] or digest(path) != expected['sha256']:
+            raise SystemExit(f'extracted executable changed: {name}; keep evidence and investigate')
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('package', type=Path, help="GOG's Mac package (.pkg) or GOG's Windows installer (.exe)")
@@ -80,31 +86,39 @@ def main():
     archive = work / 'package'
     extracted = work / 'extracted'
     source = extracted / 'payload/Contents/Resources/game'
-    if not source.exists() and kind == 'windows_installer':
-        extract_installer(package, extracted, source)
     if not source.exists():
-        # Both extraction tools read only the hash-pinned package. No postinstall,
-        # bundled launcher or DOSBox executable is executed.
-        archive.mkdir(parents=True, exist_ok=True)
-        scripts = archive / 'package.pkg/Scripts'
-        # (macOS: Apple's xar and tar; elsewhere tools/pkgextract.py reads the same archives; TP_PKGEXTRACT=1 forces it)
-        native = shutil.which('xar') is not None and not os.environ.get('TP_PKGEXTRACT')
-        if not scripts.exists():
-            if native:
-                subprocess.run(['xar', '-xf', str(package), '-C', str(archive), 'package.pkg/Scripts'], check=True)
-            else:
-                pkgextract.xar_extract(package, 'package.pkg/Scripts', archive)
-        if digest(scripts) != pins['package']['scripts_sha256']:
-            raise SystemExit('cached package Scripts changed; preserve it and investigate')
-        extracted.mkdir(parents=True, exist_ok=True)
-        if native:
-            subprocess.run(['tar', '-xf', str(scripts), '-C', str(extracted), './payload/Contents/Resources/game'], check=True)
+        # extracted beside its final place and moved there only when complete and checked, so an extraction that stops
+        # part way (Ctrl-C, a full disk, a killed build) is never taken for the game on the next run
+        partial = work / 'extracted.partial'
+        if partial.exists():
+            shutil.rmtree(partial)
+        psource = partial / 'payload/Contents/Resources/game'
+        if kind == 'windows_installer':
+            extract_installer(package, partial, psource)
         else:
-            pkgextract.cpio_extract(scripts, extracted, './payload/Contents/Resources/game')
-    for name, expected in pins['executables'].items():
-        path = source / name
-        if path.stat().st_size != expected['size'] or digest(path) != expected['sha256']:
-            raise SystemExit(f'extracted executable changed: {name}; keep evidence and investigate')
+            # Both extraction tools read only the hash-pinned package. No postinstall,
+            # bundled launcher or DOSBox executable is executed.
+            archive.mkdir(parents=True, exist_ok=True)
+            scripts = archive / 'package.pkg/Scripts'
+            # (macOS: Apple's xar and tar; elsewhere tools/pkgextract.py reads the same archives; TP_PKGEXTRACT=1 forces it)
+            native = shutil.which('xar') is not None and not os.environ.get('TP_PKGEXTRACT')
+            if not scripts.exists():
+                if native:
+                    subprocess.run(['xar', '-xf', str(package), '-C', str(archive), 'package.pkg/Scripts'], check=True)
+                else:
+                    pkgextract.xar_extract(package, 'package.pkg/Scripts', archive)
+            if digest(scripts) != pins['package']['scripts_sha256']:
+                raise SystemExit('cached package Scripts changed; preserve it and investigate')
+            partial.mkdir(parents=True)
+            if native:
+                subprocess.run(['tar', '-xf', str(scripts), '-C', str(partial), './payload/Contents/Resources/game'], check=True)
+            else:
+                pkgextract.cpio_extract(scripts, partial, './payload/Contents/Resources/game')
+        check_executables(psource, pins)
+        if extracted.exists():                      # (what an earlier, unfinished run left: not the game)
+            shutil.rmtree(extracted)
+        partial.rename(extracted)
+    check_executables(source, pins)
     print(source)
 
 if __name__ == '__main__':

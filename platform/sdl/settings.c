@@ -9,6 +9,9 @@
 #include <string.h>
 #include "app.h"
 #include "app_spec.h"
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 typedef struct { char key[48]; char value[464]; } Entry;
 static Entry entries[128]; static int n_entries;
@@ -81,9 +84,17 @@ static void save(void) {
         if (note) fprintf(f, "\n# %s\n", note);
         fprintf(f, "%s = %s\n", entries[i].key, entries[i].value);
     }
-    fclose(f);
-    remove(file);          /* (Windows: rename does not replace) */
-    rename(tmp, file);
+    /* only a whole file replaces the old one: a write that failed (a full disk) keeps the settings and notes there were */
+    int ok = !ferror(f);
+    if (fclose(f)) ok = 0;
+    if (!ok) { remove(tmp); fprintf(stderr, "settings: couldn't write %s; it is kept as it was\n", file); return; }
+#ifdef _WIN32
+    if (!MoveFileExA(tmp, file, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {   /* (one step: never a moment without the file) */
+        remove(tmp); fprintf(stderr, "settings: couldn't replace %s (in use?); it is kept as it was\n", file);
+    }
+#else
+    if (rename(tmp, file)) { remove(tmp); fprintf(stderr, "settings: couldn't replace %s; it is kept as it was\n", file); }
+#endif
 }
 void settings_load(const char *path) {
     if (!lock) lock = SDL_CreateMutex();
