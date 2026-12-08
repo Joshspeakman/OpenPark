@@ -211,8 +211,12 @@ fi
 if [[ ${TP_NO_INSTALL:-0} != 1 ]]; then
   echo "== installing"
   mkdir -p "$DEST"
+  # copied in beside the installed app and swapped in only when the copy is whole, so a copy that fails (a full disk)
+  # or an update that stops part way leaves the app that was there
+  N="$DEST/$NAME.app.new"; rm -rf "$N"
+  ditto "$APP" "$N" || { rm -rf "$N"; echo "couldn't copy the app into $DEST: the installed one is kept" >&2; exit 1; }
   if [[ -e "$DEST/$NAME.app" ]]; then mv "$DEST/$NAME.app" "$HOME/.Trash/$NAME-$(date +%s).app"; fi
-  ditto "$APP" "$DEST/$NAME.app"
+  mv "$N" "$DEST/$NAME.app"
   echo "Installed $DEST/$NAME.app (data $DATA)"
 else
   echo "Built $APP (data $DATA)"

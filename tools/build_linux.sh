@@ -113,8 +113,10 @@ if [[ $HAVE_DRIVERS == 1 && ! -e "$DATA/game/sndsetup.inf" ]]; then
   cp "$GAMEDIR/THEME.CD/SNDSETUP.INF" "$DATA/game/sndsetup.inf"
 fi
 if [[ ${TP_NO_INSTALL:-0} != 1 ]]; then
-  trash "$DEST"
-  mkdir -p "$(dirname "$DEST")"; cp -R "$APPDIR" "$DEST"
+  # copied in beside the installed one and swapped in only when the copy is whole: a copy that fails leaves it
+  mkdir -p "$(dirname "$DEST")"; rm -rf "$DEST.new"
+  cp -R "$APPDIR" "$DEST.new" || { rm -rf "$DEST.new"; echo "couldn't copy the app to $DEST: the installed one is kept" >&2; exit 1; }
+  trash "$DEST"; mv "$DEST.new" "$DEST"
   BIN=$HOME/.local/bin; mkdir -p "$BIN"
   ln -sfn "$DEST/ThemePark" "$BIN/theme-park"
   APPS=${XDG_DATA_HOME:-$HOME/.local/share}/applications; mkdir -p "$APPS"
