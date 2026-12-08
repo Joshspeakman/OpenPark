@@ -7,7 +7,7 @@
 #   commit; "(missing)" when the branch isn't there; a failure when the remote can't be reached.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"; T="$(mktemp -d)"; PORT=$((20000 + RANDOM % 20000)); SRV=""
-cleanup() { [ -z "$SRV" ] || kill "$SRV" 2>/dev/null || true; mv "$T" "$HOME/.Trash/check-updaters-$(date +%s)-$RANDOM" 2>/dev/null || true; }
+cleanup() { [ -z "$SRV" ] || kill "$SRV" 2>/dev/null || true; rm -rf "$T"; }   # (its own temporary folder)
 trap cleanup EXIT
 fail() { echo "FAIL: $*"; exit 1; }
 
