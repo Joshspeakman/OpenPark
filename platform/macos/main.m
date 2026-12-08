@@ -17,7 +17,7 @@
 #include <sys/mman.h>
 #include "host.h"
 int tp_audio_start(void);
-void tp_audio_stop(void);
+void tp_audio_stop(void); void tp_audio_stop_output(void);
 void tp_audio_set_volumes(float sfx, float music);
 int tp_audio_cd_play(const char *path, int loop); void tp_audio_cd_stop(void);
 BOOL tp_launcher_run(void);
@@ -1698,7 +1698,7 @@ static void save_your_park(void) {
     save_your_park();
     tp_host_quit();
     if (game_started) for (int i = 0; i < 100 && !game_done; i++) usleep(10000);   /* (the game thread out first: it sends the synth MIDI) */
-    tp_audio_stop();
+    if (!game_started || game_done) tp_audio_stop(); else tp_audio_stop_output();   /* (still running: the synth stays) */
     fflush(stderr);
 }
 /* Full screen: the window borderless over the whole display, the Dock and menu bar hidden (not macOS's full-

@@ -219,6 +219,13 @@ int tp_audio_start(void) {
     return 0;
 }
 
+/* The output only, for a quit while the game thread is still running (a slow save, a big park): it may be in the middle
+ * of sending the synth MIDI, so the synth (and on Windows the MIDI device) is left for the process's end rather than
+ * freed under it. Closing the device waits for its callback, so nothing else uses the output after. */
+void tp_audio_stop_output(void) {
+    if (!dev) return;
+    SDL_CloseAudioDevice(dev); dev = 0;
+}
 void tp_audio_stop(void) {
     if (!dev) return;
     SDL_CloseAudioDevice(dev); dev = 0;

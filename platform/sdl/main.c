@@ -1164,7 +1164,7 @@ int main(int argc, char *argv[]) {
     save_your_park();
     tp_host_quit();
     for (int i = 0; i < 100 && !game_done; i++) SDL_Delay(10);
-    tp_audio_stop();
+    if (game_done) tp_audio_stop(); else tp_audio_stop_output();    /* (still running: it may be sending the synth MIDI) */
     fflush(stderr);
     SDL_Quit();
     return game_result < 0 && strcmp(tp_host_status(), "quit") ? 1 : 0;
