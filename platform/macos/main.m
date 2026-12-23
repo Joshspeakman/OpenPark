@@ -130,6 +130,9 @@ int tp_view_frame_due(void);
 void tp_view_vsync_now(double period, double ago);
 int tp_view_cursor_rgba(uint32_t *out, int *w, int *h, int *ox, int *oy);
 int intro_dispatch(struct Ctx *); void intro_dispatch_init(void);
+#ifdef DS_EASY_INSTALL
+NSURL *ds_licenses(void);                                /* platform/setup/setup_ui.m: the downloaded app's Licenses folder */
+#endif
 
 static NSString *dataRoot(void) {
     NSString *env = NSProcessInfo.processInfo.environment[@"TP_DATA"];
@@ -1614,12 +1617,16 @@ static uint32_t key_of_char(unichar c) {
         fprintf(stderr, "game ended: %s\n", tp_host_status());
         fflush(stderr);
         if (game_result < 0 && strcmp(tp_host_status(), "quit"))
-            [self fail:[NSString stringWithFormat:@"%s\n\nDetails are in ~/Games/ThemeParkNative/theme-park.log.", tp_host_status()]];
+            [self fail:[NSString stringWithFormat:@"%s\n\nDetails are in %@.", tp_host_status(), [[dataRoot() stringByAppendingPathComponent:@"theme-park.log"] stringByAbbreviatingWithTildeInPath]]];
         else
             [NSApp terminate:nil];
     }
 }
 
+#ifdef DS_EASY_INSTALL
+/* Help > Licenses (the downloaded app): the licences of what it ships, in the Finder */
+- (void)showLicenses:(id)sender { if (ds_licenses()) [NSWorkspace.sharedWorkspace openURL:ds_licenses()]; }
+#endif
 /* Help > Controls (⌘/): the controls card over the game, which waits meanwhile; again, any key or a click: away. */
 - (void)showControls:(id)sender {
     if (_card) { [self hideControls]; return; }
@@ -1793,8 +1800,9 @@ static void save_your_park(void) {
     NSString *data = dataRoot(), *dir = [data stringByAppendingPathComponent:@".python"];
     for (NSString *disc in paths) {
         NSTask *t = [NSTask new]; t.executableURL = [NSURL fileURLWithPath:@"/bin/bash"];
+        /* (-B: no __pycache__ beside the tool, inside the app, which would break its signature) */
         NSString *script = @"[ -x \"$TP_PY_DIR/python/bin/python3\" ] || { mkdir -p \"$TP_PY_DIR\" && /usr/bin/tar -xf \"$TP_TOOLKIT\" -C \"$TP_PY_DIR\" python && "
-                            "/usr/bin/xattr -r -d com.apple.quarantine \"$TP_PY_DIR\" 2>/dev/null; true; } && exec \"$TP_PY_DIR/python/bin/python3\" -I \"$@\"";
+                            "/usr/bin/xattr -r -d com.apple.quarantine \"$TP_PY_DIR\" 2>/dev/null; true; } && exec \"$TP_PY_DIR/python/bin/python3\" -I -B \"$@\"";
         t.arguments = @[@"-c", script, @"extras", tool, disc, @"--data", data];
         NSMutableDictionary *env = [NSProcessInfo.processInfo.environment mutableCopy]; env[@"TP_PY_DIR"] = dir; env[@"TP_TOOLKIT"] = tk; t.environment = env;
         NSPipe *pipe = [NSPipe pipe]; t.standardOutput = pipe; t.standardError = pipe;
@@ -1817,10 +1825,14 @@ static void save_your_park(void) {
 
 /* The game's code (27 MB of it) read into memory at the start, in the background: otherwise each part runs from the
  * disk the first time it is needed (the first storm, building in a new corner), and on a cold disk cache the game
- * thread waited on the reads, long enough for the sound to drop. Every page touched once, at low priority. */
+ * thread waited on the reads, long enough for the sound to drop. Every page touched once, at low priority. (The
+ * downloaded app has that code in libgame.dylib, which setup built.) */
 static void prefault_code(void) {
-    unsigned long size = 0;
-    uint8_t *p = getsegmentdata((const struct mach_header_64 *)_dyld_get_image_header(0), "__TEXT", &size);
+    unsigned long size = 0; uint32_t image = 0;
+#ifdef DS_EASY_INSTALL
+    for (uint32_t i = 1; i < _dyld_image_count(); i++) if (strstr(_dyld_get_image_name(i), "/libgame.dylib")) { image = i; break; }
+#endif
+    uint8_t *p = getsegmentdata((const struct mach_header_64 *)_dyld_get_image_header(image), "__TEXT", &size);
     if (!p || !size) return;
     madvise(p, size, MADV_WILLNEED);
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
@@ -1878,6 +1890,9 @@ int main(int argc, const char **argv) {
         NSMenuItem *helpItem = [NSMenuItem new]; [bar addItem:helpItem];
         NSMenu *helpMenu = [[NSMenu alloc] initWithTitle:@"Help"];
         [helpMenu addItemWithTitle:@"Controls" action:@selector(showControls:) keyEquivalent:@"/"];
+#ifdef DS_EASY_INSTALL
+        if (ds_licenses()) [helpMenu addItemWithTitle:@"Licenses" action:@selector(showLicenses:) keyEquivalent:@""];   /* what the downloaded app ships */
+#endif
         helpItem.submenu = helpMenu;
         a.mainMenu = bar;
         AppDelegate *d = [AppDelegate new];

@@ -709,12 +709,13 @@ static BOOL is_link(Setting *s) { return [s->key hasPrefix:@"page:"] || [s->key 
     if (([s->key isEqual:@"MusicType"] && [self valueIndex:s]) || ([s->key isEqual:@"RideVideos"] && [self valueIndex:s])) {
         NSString *pack = [s->key isEqual:@"MusicType"] && [self valueIndex:s] == 1 ? @"amiga-cd32" : @"3do-usa";
         NSString *root = NSProcessInfo.processInfo.environment[@"TP_DATA"] ?: [NSHomeDirectory() stringByAppendingPathComponent:@"Games/ThemeParkNative"];
-        if (![NSFileManager.defaultManager fileExistsAtPath:[root stringByAppendingFormat:@"/extras/%@/manifest.json", pack]])
+        if (![NSFileManager.defaultManager fileExistsAtPath:[root stringByAppendingFormat:@"/extras/%@/manifest.json", pack]]) {
             if (getenv("TP_IMAGE_DIR"))   /* the downloaded app: discs are dropped on it (main.m application:openFiles:) */
                 return [s->key isEqual:@"MusicType"] ? @"Not imported yet: drop your disc's image (.cue) on the app; MIDI plays until then"
                                                      : @"Not imported yet: drop your 3DO disc's image (.cue) on the app";
             return [s->key isEqual:@"MusicType"] ? @"Not imported yet: tools/extras.py <your disc's .cue>; MIDI plays until then"
                                                  : @"Not imported yet: tools/extras.py <your 3DO disc's .cue>";
+        }
     }
     if ([s->key isEqual:@"RideTunes"])
         return [[NSUserDefaults.standardUserDefaults dictionaryForKey:@"RideTunes"] count] ? @"→ changes them; ← puts every ride back" : s->notes[0];
