@@ -117,6 +117,7 @@ def copy_game(src, dest, bar):
         if r.returncode != 0:
             shutil.rmtree(part, ignore_errors=True)
             raise Stop("Couldn't copy the game: is there enough free space? " + r.stderr.strip()[:160])
+    subprocess.run(["/bin/chmod", "-R", "u+w", part], capture_output=True)   # a copy from a disc or a write-protected folder
     shutil.rmtree(dest, ignore_errors=True)
     os.rename(part, dest)
     bar.at(1)
@@ -172,7 +173,7 @@ class Run:
         self.py = sys.executable
         self.llvm = os.path.join(a.tools, "llvm", "bin")
         self.toolsrc = os.path.join(a.setup, "tools")
-        self.env = dict(os.environ, PYTHONPATH=self.toolsrc)
+        self.env = dict(os.environ, PYTHONPATH=self.toolsrc, PYTHONDONTWRITEBYTECODE="1")   # (a __pycache__ in the app would break its signature)
         bin_dir = os.path.normpath(os.path.join(a.setup, "..", "bin"))   # tools built into the app (a suite's "helpers": ffmpeg)
         if os.path.isdir(bin_dir):
             self.env["PATH"] = bin_dir + os.pathsep + self.env.get("PATH", "/usr/bin:/bin")

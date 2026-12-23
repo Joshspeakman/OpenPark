@@ -51,9 +51,11 @@ static NSDictionary *game_config(void)
     NSData *d = [NSData dataWithContentsOfFile:p]; config_path = p;
     return d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
 }
+/* the home folder: $HOME first (a test run points it at a scratch folder; NSHomeDirectory() alone would be the real one) */
+static NSString *user_home(void) { const char *h = getenv("HOME"); return h && h[0] == '/' ? @(h) : NSHomeDirectory(); }
 static NSString *game_root(NSDictionary *cfg)
 {
-    return [[NSHomeDirectory() stringByAppendingPathComponent:@"Games"] stringByAppendingPathComponent:cfg[@"folder"]];
+    return [[user_home() stringByAppendingPathComponent:@"Games"] stringByAppendingPathComponent:cfg[@"folder"]];
 }
 /* game.json's "inside": where the game sits in a store's wrapper that `here` may be (the Mac Steam releases of GTA III and
  * San Andreas: <game>.app/Contents/Resources/transgaming/c_drive/...); the folder holding the executable, or nil */
@@ -142,11 +144,12 @@ static NSString *package_in(NSString *folder, NSDictionary *cfg)   /* the packag
     return nil;
 }
 /* Search: where a copy of the game is likely to be. Steam's libraries (the default one and each libraryfolders.vdf names:
- * installed games, and depots downloaded from Steam's console), CrossOver and Wine bottles, GOG's folders, the usual
- * places in the home folder and other disks. game.json's "search" adds folder names to look for first. */
+ * installed games, and depots downloaded from Steam's console), GOG's folders, the usual
+ * places in the home folder and other disks. Folders named like the game or a games folder first (search_game);
+ * game.json's "search" adds words to that. */
 static NSArray<NSString *> *search_roots(void)
 {
-    NSFileManager *fm = NSFileManager.defaultManager; NSString *home = NSHomeDirectory();
+    NSFileManager *fm = NSFileManager.defaultManager; NSString *home = user_home();
     NSMutableArray *roots = [NSMutableArray array];
     NSString *steam = [home stringByAppendingPathComponent:@"Library/Application Support/Steam"];
     NSMutableOrderedSet *libs = [NSMutableOrderedSet orderedSetWithObject:steam];
@@ -158,10 +161,6 @@ static NSArray<NSString *> *search_roots(void)
     }
     for (NSString *lib in libs) { [roots addObject:[lib stringByAppendingPathComponent:@"steamapps/common"]]; [roots addObject:[lib stringByAppendingPathComponent:@"steamapps/content"]]; }
     [roots addObject:[steam stringByAppendingPathComponent:@"Steam.AppBundle/Steam/Contents/MacOS/steamapps/content"]];   /* where the console's download_depot puts them on a Mac */
-    for (NSString *b in [fm contentsOfDirectoryAtPath:[home stringByAppendingPathComponent:@"Library/Application Support/CrossOver/Bottles"] error:nil])
-        for (NSString *pf in @[@"Program Files", @"Program Files (x86)", @"GOG Games", @"Games"])
-            [roots addObject:[NSString stringWithFormat:@"%@/Library/Application Support/CrossOver/Bottles/%@/drive_c/%@", home, b, pf]];
-    for (NSString *pf in @[@"Program Files", @"Program Files (x86)", @"GOG Games"]) [roots addObject:[NSString stringWithFormat:@"%@/.wine/drive_c/%@", home, pf]];
     for (NSString *d in @[@"Games", @"GOG Games", @"Downloads", @"Desktop", @"Documents", @"Applications"]) [roots addObject:[home stringByAppendingPathComponent:d]];
     [roots addObjectsFromArray:@[@"/Applications", @"/Users/Shared"]];
     for (NSString *v in [fm contentsOfDirectoryAtPath:@"/Volumes" error:nil]) {    /* other disks (the startup disk's link to / is skipped) */
@@ -178,10 +177,18 @@ static NSArray<NSDictionary *> *search_game(NSDictionary *cfg, volatile BOOL *st
     NSFileManager *fm = NSFileManager.defaultManager; NSMutableArray *found = [NSMutableArray array]; NSMutableSet *seen = [NSMutableSet set];
     NSString *exe = cfg[@"exe"], *first = [exe componentsSeparatedByString:@"/"].firstObject;
     NSDate *until = [NSDate dateWithTimeIntervalSinceNow:25];
-    NSMutableArray *queue = [NSMutableArray array];
+    NSMutableArray *queue = [NSMutableArray array], *likely = [NSMutableArray array];
+    /* folders whose names look like the game's or a games folder are looked through first (a big disk's other folders
+       could use up the time before the game's is reached): words of the game's name, game.json's "search", the stores' */
+    NSMutableArray<NSString *> *words = [NSMutableArray arrayWithArray:@[@"game", @"gog", @"steam"]];
+    for (NSString *w in [[cfg[@"name"] ?: @"" lowercaseString] componentsSeparatedByCharactersInSet:NSCharacterSet.alphanumericCharacterSet.invertedSet])
+        if (w.length >= 5) [words addObject:w];
+    for (NSString *w in cfg[@"search"]) [words addObject:w.lowercaseString];
+    BOOL (^looks)(NSString *) = ^BOOL(NSString *n) { NSString *l = n.lowercaseString; for (NSString *w in words) if ([l containsString:w]) return YES; return NO; };
     for (NSString *r in search_roots()) [queue addObject:@[r, @0]];
-    while (queue.count && !*stop && until.timeIntervalSinceNow > 0) {
-        NSString *here = queue[0][0]; int depth = [queue[0][1] intValue]; [queue removeObjectAtIndex:0];
+    while ((likely.count || queue.count) && !*stop && until.timeIntervalSinceNow > 0) {
+        NSMutableArray *from = likely.count ? likely : queue;
+        NSString *here = from[0][0]; int depth = [from[0][1] intValue]; [from removeObjectAtIndex:0];
         NSString *real = here.stringByResolvingSymlinksInPath; if ([seen containsObject:real]) continue; [seen addObject:real];
         NSArray *names = [fm contentsOfDirectoryAtPath:here error:nil];
         BOOL hit = NO;
@@ -209,7 +216,7 @@ static NSArray<NSDictionary *> *search_game(NSDictionary *cfg, volatile BOOL *st
             }
             if ([n hasPrefix:@"."] || [n.pathExtension isEqualToString:@"app"] || [n isEqualToString:@"Library"] || [n isEqualToString:@"node_modules"]) continue;
             NSString *sub = [here stringByAppendingPathComponent:n]; BOOL dir = NO;
-            if ([fm fileExistsAtPath:sub isDirectory:&dir] && dir) [queue addObject:@[sub, @(depth + 1)]];
+            if ([fm fileExistsAtPath:sub isDirectory:&dir] && dir) [looks(n) ? likely : queue addObject:@[sub, @(depth + 1)]];
         }
     }
     return found;
@@ -230,6 +237,13 @@ static void restart_app(NSDictionary *cfg)
     const char *self = NSBundle.mainBundle.executablePath.fileSystemRepresentation;
     char *const av[] = {(char *)self, NULL};
     execv(self, av);
+}
+
+/* Contents/Resources/Licenses, for Help > Licenses (here and in the game's own menu); nil in a build without it */
+NSURL *ds_licenses(void)
+{
+    NSURL *u = [NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"Licenses" isDirectory:YES];
+    return [NSFileManager.defaultManager fileExistsAtPath:u.path] ? u : nil;
 }
 
 @interface ArtView : NSView            /* the frosted stage: the picture, the game's name, and the glass panel everything sits on */
@@ -304,7 +318,7 @@ static NSRect window_in(NSView *v, ArtView *art) { return [v convertRect:art.bou
 @interface SetupController : NSObject <NSApplicationDelegate>
 @end
 @implementation SetupController {
-    NSDictionary *_cfg; NSString *_root, *_inbox, *_found, *_declined;
+    NSDictionary *_cfg; NSString *_root, *_inbox, *_found, *_declined, *_pkgSeen, *_pkgTried;
     NSWindow *_win; NSTextField *_title, *_body, *_note; DropZone *_zone; ThemeBar *_bar;
     ThemeButton *_primary, *_secondary, *_tertiary, *_fourth; ThStyle _st; ArtView *_art; NSTask *_task; NSTimer *_scan; BOOL _busy, _updating, _cancelled;
     NSDate *_began; void (^_onPrimary)(void), (^_onSecondary)(void), (^_onTertiary)(void), (^_onFourth)(void); volatile BOOL _stopSearch; BOOL _fromSearch;
@@ -369,7 +383,7 @@ static NSRect window_in(NSView *v, ArtView *art) { return [v convertRect:art.bou
     _busy = NO; _found = nil; _zone.hidden = NO; _zone.enabled = YES; _bar.hidden = YES;
     _title.stringValue = @"Set Up";
     _body.stringValue = [NSString stringWithFormat:@"This app uses your own copy of the game. Nothing else to install.\n%@", _cfg[@"where"]];
-    _zone.line = [NSString stringWithFormat:@"Drop your %@ folder here\nor on the app's icon", _cfg[@"name"]]; _zone.needsDisplay = YES;
+    _zone.line = [NSString stringWithFormat:@"Drop your %@ folder%@ here\nor on the app's icon", _cfg[@"name"], _cfg[@"package"] ? @" or package" : @""]; _zone.needsDisplay = YES;
     _note.stringValue = problem ?: [NSString stringWithFormat:@"You can also put it in ~/Games/%@/Put Game Files Here.", _cfg[@"folder"]];
     _note.textColor = problem ? th_rgb(1, 0.60, 0.50) : th_dim(_st);
     __weak SetupController *me = self;
@@ -386,8 +400,8 @@ static NSRect window_in(NSView *v, ArtView *art) { return [v convertRect:art.bou
 }
 - (void)choose
 {
-    NSOpenPanel *p = [NSOpenPanel openPanel]; p.canChooseDirectories = YES; p.canChooseFiles = NO; p.prompt = @"Use This Folder";
-    p.message = [NSString stringWithFormat:@"Choose your %@ folder", _cfg[@"name"]];
+    NSOpenPanel *p = [NSOpenPanel openPanel]; p.canChooseDirectories = YES; p.canChooseFiles = _cfg[@"package"] != nil; p.prompt = _cfg[@"package"] ? @"Use This" : @"Use This Folder";
+    p.message = [NSString stringWithFormat:@"Choose your %@ folder%@", _cfg[@"name"], _cfg[@"package"] ? [@" or " stringByAppendingString:_cfg[@"package"][@"name"]] : @""];
     [p beginSheetModalForWindow:_win completionHandler:^(NSModalResponse r) { if (r == NSModalResponseOK) [self tryPath:p.URL.path]; }];
 }
 /* Search: looks through the usual places (search_roots) on another thread; one copy that checks out goes straight to
@@ -396,7 +410,7 @@ static NSRect window_in(NSView *v, ArtView *art) { return [v convertRect:art.bou
 {
     if (_busy) return;
     _busy = YES; _stopSearch = NO; _zone.enabled = NO;
-    _note.stringValue = @"Searching Steam, GOG and CrossOver folders, your home folder and other disks..."; _note.textColor = th_dim(_st);
+    _note.stringValue = @"Searching Steam and GOG folders, your home folder and other disks..."; _note.textColor = th_dim(_st);
     __weak SetupController *me = self;
     [self button:_fourth title:@"Stop"]; _onFourth = ^{ SetupController *s = me; s->_stopSearch = YES; };
     NSDictionary *cfg = _cfg; volatile BOOL *stop = &_stopSearch;
@@ -462,7 +476,14 @@ static NSRect window_in(NSView *v, ArtView *art) { return [v convertRect:art.bou
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
         NSString *game = locate_game(inbox, cfg);
         BOOL ok = game && !check_game(game, cfg);                  /* still being copied in: not yet, and no complaint */
-        dispatch_async(dispatch_get_main_queue(), ^{ self->_busy = NO; if (ok && !self->_found) [self showFound:game]; });
+        NSString *pkg = game ? nil : package_in(inbox, cfg);        /* the installer package: tried once its size has stopped growing */
+        NSString *state = pkg ? [NSString stringWithFormat:@"%@ %llu", pkg, [[fm attributesOfItemAtPath:pkg error:nil] fileSize]] : nil;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            self->_busy = NO; if (self->_found) return;
+            if (ok) { [self showFound:game]; return; }
+            if (state && [state isEqual:self->_pkgSeen] && ![state isEqual:self->_pkgTried]) { self->_pkgTried = state; [self tryPath:pkg]; }
+            self->_pkgSeen = state;
+        });
     });
 }
 - (void)showFound:(NSString *)game
@@ -526,7 +547,7 @@ static NSRect window_in(NSView *v, ArtView *art) { return [v convertRect:art.bou
         NSTask *t = [NSTask new]; NSPipe *pipe = [NSPipe pipe];
         t.executableURL = [NSURL fileURLWithPath:[tools stringByAppendingPathComponent:@"python/bin/python3"]];
         t.arguments = @[[res stringByAppendingPathComponent:@"setup.py"], @"--game", game ?: @"", @"--root", root, @"--setup", res, @"--tools", tools, @"--config", config_path ?: [res stringByAppendingPathComponent:@"game.json"]];
-        t.environment = @{@"PATH": @"/usr/bin:/bin", @"HOME": NSHomeDirectory(), @"LANG": @"en_US.UTF-8"};
+        t.environment = @{@"PATH": @"/usr/bin:/bin", @"HOME": user_home(), @"LANG": @"en_US.UTF-8"};
         t.standardOutput = pipe; t.standardError = [NSFileHandle fileHandleForWritingAtPath:@"/dev/null"];
         self->_task = t;
         __block NSMutableData *buf = [NSMutableData data]; __block NSString *lastError = nil; __block BOOL done = NO;
@@ -594,12 +615,19 @@ static NSRect window_in(NSView *v, ArtView *art) { return [v convertRect:art.bou
     [NSFileManager.defaultManager createDirectoryAtPath:_inbox withIntermediateDirectories:YES attributes:nil error:nil];
     [self buildWindow];
     NSMenu *bar = [NSMenu new]; NSMenuItem *it = [NSMenuItem new]; [bar addItem:it]; NSMenu *m = [NSMenu new];
-    [m addItemWithTitle:[@"Quit " stringByAppendingString:cfg[@"name"]] action:@selector(terminate:) keyEquivalent:@"q"]; it.submenu = m; NSApp.mainMenu = bar;
+    [m addItemWithTitle:[@"Quit " stringByAppendingString:cfg[@"name"]] action:@selector(terminate:) keyEquivalent:@"q"]; it.submenu = m;
+    if (ds_licenses()) {                                             /* the licences of what the app ships (licenses.py) */
+        NSMenuItem *hi = [NSMenuItem new]; [bar addItem:hi]; NSMenu *h = [[NSMenu alloc] initWithTitle:@"Help"];
+        [h addItemWithTitle:@"Licenses" action:@selector(showLicenses:) keyEquivalent:@""]; hi.submenu = h;
+    }
+    NSApp.mainMenu = bar;
 }
+- (void)showLicenses:(id)sender { [NSWorkspace.sharedWorkspace openURL:ds_licenses()]; }
 - (void)applicationDidFinishLaunching:(NSNotification *)n
 {
     NSString *installed = [_root stringByAppendingPathComponent:@"game-files"];
-    [_win makeKeyAndOrderFront:nil]; [NSApp activateIgnoringOtherApps:YES];
+    if (getenv("DS_TEST")) [_win orderBack:nil];                                    /* a test run stays behind what is in use */
+    else { [_win makeKeyAndOrderFront:nil]; [NSApp activateIgnoringOtherApps:YES]; }
     [self loadPicture];
     if (getenv("DS_SETUP_SHOTS")) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 7 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self shot:@"later"]; });   /* tests: the fetched picture in place */
     if ([NSFileManager.defaultManager fileExistsAtPath:[installed stringByAppendingPathComponent:_cfg[@"exe"]]]) { _updating = YES; [self runSetup:@""]; return; }   /* the game is here: an update changed its code */
