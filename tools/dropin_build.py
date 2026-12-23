@@ -48,7 +48,8 @@ def main():
         say(frac, text)
         r = subprocess.run([py, *map(str, cmd)], cwd=op, env=env, capture_output=True, text=True)
         if r.returncode:
-            sys.exit('%s failed: %s' % (Path(str(cmd[0])).name, (r.stderr or r.stdout).strip()[-400:]))
+            why = (r.stderr or r.stdout).strip()[-400:]        # (start_blocks.py's is for the player: an executable it doesn't know)
+            sys.exit(why if 'trace' in cmd else '%s failed: %s' % (Path(str(cmd[0])).name, why))
 
     for exe, name, trace in ((main_exe, 'main', 'check-startup'), (intro_exe, 'intro', 'intro-trace')):
         run(0.01, "Reading the game's code", op / 'tools/start_blocks.py', 'trace', exe, '--out', w / trace / 'trace.json')   # (first: it knows the copy)
