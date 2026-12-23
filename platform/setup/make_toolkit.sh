@@ -1,6 +1,7 @@
 #!/bin/bash
 # make_toolkit.sh <out.tar.xz>: the compiler and Python an app carries so setup needs nothing else on the player's Mac.
-# Open source only: LLVM (Apache 2.0 with LLVM exception), CPython (PSF), Capstone (BSD).
+# Open source only: LLVM (Apache 2.0 with LLVM exception), CPython (PSF), Capstone (BSD). A change here goes into
+# licenses/components.json too: the release check compares the two.
 set -euo pipefail
 OUT="$1"; CACHE="${TOOLKIT_CACHE:-$HOME/ProjectBuilds/_toolkit/cache}"; mkdir -p "$CACHE"
 LLVM=LLVM-23.1.5-macOS-ARM64.tar.zst; LLVM_URL=https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.5/$LLVM
@@ -19,6 +20,9 @@ tar -xf "$CACHE/$PY" -C "$T"
 "$T/python/bin/python3" -m pip install -q --disable-pip-version-check --target "$T/python/lib/python3.12/site-packages" capstone==5.0.7
 find "$T/python" -name '__pycache__' -type d -prune -exec rm -rf {} +
 P="${T:?}/python"; rm -rf "${P:?}/lib/python3.12/test" "${P:?}/lib/python3.12/idlelib" "${P:?}/lib/python3.12/tkinter" "${P:?}/share"
-find "$P/lib" -maxdepth 1 \( -name 'tcl*' -o -name 'tk*' -o -name 'itcl*' \) -exec rm -rf {} +
-tar -C "$T" -cf - llvm python | xz -T0 -6 > "$OUT"
+find "$P/lib" -maxdepth 1 \( -name 'tcl*' -o -name 'tk*' -o -name 'itcl*' -o -name 'libtcl*' -o -name 'libtk*' -o -name 'thread*' \) -exec rm -rf {} +
+rm -f "${P:?}"/lib/python3.12/lib-dynload/_tkinter* "${P:?}"/bin/idle*   # Tcl/Tk: setup has no use for it
+# (owned by root in the archive: tar would otherwise write this Mac's account name into every header)
+tar -C "$T" --uid 0 --gid 0 --uname root --gname wheel -cf - llvm python | xz -T0 -6 > "$OUT.part"
+mv "$OUT.part" "$OUT"
 ls -la "$OUT" | awk '{printf "toolkit: %.0f MB\n", $5 / 1048576}'

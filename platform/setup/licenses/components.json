@@ -1,0 +1,196 @@
+{
+ "about": "What a drag-and-drop app carries besides the game's own port, for licenses.py: 'covers' names the shipped files (app:, toolkit: = inside toolkit.tar.xz, wheel: = in a Python wheel), 'inside' a library built into another component's binary, 'marks' text found in such a binary, 'texts' the licence files in this folder.",
+ "components": [
+  {
+   "name": "OpenPark",
+   "version": "",
+   "license": "MIT",
+   "url": "https://github.com/Joshspeakman/OpenPark",
+   "use": "The app, its launch window, setup and the recompiler.",
+   "texts": [
+    "OpenPark.txt"
+   ],
+   "covers": [
+    "app:"
+   ]
+  },
+  {
+   "name": "LLVM (clang and lld)",
+   "version": "23.1.5",
+   "license": "Apache-2.0 WITH LLVM-exception",
+   "url": "https://github.com/llvm/llvm-project/tree/llvmorg-23.1.5",
+   "use": "Setup compiles and links the translated game with it, as separate programs.",
+   "texts": [
+    "LLVM.txt",
+    "LLVM regex.txt",
+    "BLAKE3.txt",
+    "xxHash.txt"
+   ],
+   "covers": [
+    "toolkit:llvm/"
+   ]
+  },
+  {
+   "name": "Zstandard",
+   "version": "",
+   "license": "BSD-3-Clause",
+   "url": "https://github.com/facebook/zstd",
+   "use": "Built into clang and lld.",
+   "texts": [
+    "Zstandard.txt"
+   ],
+   "inside": "LLVM (clang and lld)",
+   "marks": [
+    "Unknown frame descriptor"
+   ]
+  },
+  {
+   "name": "Python",
+   "version": "3.12.16",
+   "license": "PSF-2.0",
+   "url": "https://github.com/astral-sh/python-build-standalone/releases/tag/20261026",
+   "use": "Runs setup.",
+   "texts": [
+    "Python.txt"
+   ],
+   "covers": [
+    "toolkit:python/"
+   ]
+  },
+  {
+   "name": "OpenSSL",
+   "version": "3.5.9",
+   "license": "Apache-2.0",
+   "url": "https://www.openssl.org",
+   "use": "Built into Python.",
+   "texts": [
+    "OpenSSL.txt"
+   ],
+   "inside": "Python",
+   "marks": [
+    "OpenSSL 3."
+   ]
+  },
+  {
+   "name": "SQLite",
+   "version": "",
+   "license": "Public domain",
+   "url": "https://sqlite.org",
+   "use": "Built into Python.",
+   "texts": [
+    "SQLite.txt"
+   ],
+   "inside": "Python",
+   "marks": [
+    "SQLite format 3"
+   ]
+  },
+  {
+   "name": "Expat",
+   "version": "2.9.0",
+   "license": "MIT",
+   "url": "https://github.com/libexpat/libexpat",
+   "use": "Built into Python.",
+   "texts": [
+    "Expat.txt"
+   ],
+   "inside": "Python",
+   "marks": [
+    "expat_2."
+   ]
+  },
+  {
+   "name": "libffi",
+   "version": "",
+   "license": "MIT",
+   "url": "https://github.com/libffi/libffi",
+   "use": "Built into Python.",
+   "texts": [
+    "libffi.txt"
+   ],
+   "inside": "Python"
+  },
+  {
+   "name": "libmpdec",
+   "version": "",
+   "license": "BSD-2-Clause",
+   "url": "https://www.bytereef.org/mpdecimal/",
+   "use": "Built into Python.",
+   "texts": [
+    "libmpdec.txt"
+   ],
+   "inside": "Python",
+   "marks": [
+    "libmpdec: internal error"
+   ]
+  },
+  {
+   "name": "bzip2",
+   "version": "1.0.8",
+   "license": "bzip2-1.0.6",
+   "url": "https://sourceware.org/bzip2/",
+   "use": "Built into Python.",
+   "texts": [
+    "bzip2.txt"
+   ],
+   "inside": "Python",
+   "marks": [
+    "bzip2/libbzip2"
+   ]
+  },
+  {
+   "name": "XZ Utils (liblzma)",
+   "version": "",
+   "license": "0BSD",
+   "url": "https://tukaani.org/xz/",
+   "use": "Built into Python.",
+   "texts": [
+    "XZ Utils.txt"
+   ],
+   "inside": "Python",
+   "marks": [
+    "liblzma"
+   ]
+  },
+  {
+   "name": "libuuid",
+   "version": "",
+   "license": "BSD-3-Clause",
+   "url": "https://github.com/util-linux/util-linux",
+   "use": "Built into Python.",
+   "texts": [
+    "libuuid.txt"
+   ],
+   "inside": "Python"
+  },
+  {
+   "name": "pip and the packages in it",
+   "version": "26.2.2",
+   "license": "MIT and others (see the text)",
+   "url": "https://github.com/pypa/pip",
+   "use": "Python's package installer, part of the Python build; setup doesn't run it.",
+   "texts": [
+    "pip.txt"
+   ],
+   "covers": [
+    "toolkit:python/lib/python3.12/site-packages/pip/",
+    "toolkit:python/lib/python3.12/site-packages/pip-"
+   ],
+   "collect": "python/lib/python3.12/site-packages/pip-26.2.2.dist-info/licenses/"
+  },
+  {
+   "name": "Capstone",
+   "version": "5.0.7",
+   "license": "BSD-3-Clause",
+   "url": "https://github.com/capstone-engine/capstone/tree/5.0.7",
+   "use": "Setup reads the game's x86 instructions with it.",
+   "texts": [
+    "Capstone.txt",
+    "Capstone LLVM.txt"
+   ],
+   "covers": [
+    "toolkit:python/lib/python3.12/site-packages/capstone"
+   ]
+  }
+ ]
+}

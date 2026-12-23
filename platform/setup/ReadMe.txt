@@ -10,3 +10,6 @@
    Mac, and starts it. This takes a few minutes, and only happens once.
 
 The app doesn't include the game. You need your own copy. Your files aren't changed.
+
+Licenses: the app carries the tools setup needs. Help > Licenses in the app shows them (or in the app itself:
+Contents/Resources/Licenses).
