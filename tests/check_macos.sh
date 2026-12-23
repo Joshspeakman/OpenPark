@@ -27,6 +27,8 @@ if [[ "${3:-}" == --park ]]; then
   native_args=(--quantum 1000 --blocks 8000000)
 fi
 "$PYTHON" tools/trace_startup.py "$1" --out work/check-startup "${trace_args[@]}" "${input_args[@]}"
+# The downloaded app's list of the same blocks (it has no x86 engine to trace them with) still fits them.
+if [[ "${3:-}" == --park ]]; then "$PYTHON" tools/start_blocks.py check "$1" work/check-startup/trace.json; fi
 # Whole-program build: every statically reachable block, traced extents kept.
 [[ -f work/main-survey.json ]] || "$PYTHON" tools/survey.py "$1" --out work/main-survey.json   # (a fresh clone has none)
 "$PYTHON" tools/build_game.py "$1" --reference "$2" --trace work/check-startup/trace.json \

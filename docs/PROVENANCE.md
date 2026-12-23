@@ -38,6 +38,35 @@ Unpacking archive data does not run the package's installation scripts. The
 bundled DOSBox configuration was read as evidence of the shipped platform;
 neither DOSBox nor the GOG launcher was launched.
 
+## The list of the start's code blocks (`config/start_blocks.json`)
+
+The translation keeps the extents of the code blocks the game's start runs. A
+source build finds them by running the start in Unicorn, the development
+oracle (`tools/trace_startup.py`). The downloaded app carries no emulator, so it
+has a list of where those blocks are.
+
+How it is made: the development build runs MAIN.EXE for its first 8,000,000
+blocks (title, menu, a first park) and INTRO.EXE for its first 30,000,000, and
+notes the address and the length of every block that ran. `tools/start_blocks.py
+list` writes those two numbers for each block under the executable's SHA-256.
+They are measurements of the running game; nothing in the list comes from
+Unicorn's source, and it holds no bytes of the game.
+
+Setup reads the bytes at those addresses from the player's own files. Two kinds
+of block aren't in the executable as it is on disk:
+
+- Five blocks of MAIN.EXE's trace are this project's own interrupt stub
+  (`SYNTHETIC` in `tools/build_game.py`).
+- One block of MAIN.EXE changes while it runs. The start-up code at 0x17dfc9
+  allocates its buffers the first time and then stores a jump over itself, so
+  that it does it only once. The jump's four bytes are the operand of that store
+  instruction. The list says where the operand is and where it is written, and
+  setup copies it from the player's file.
+
+An executable with another hash is refused. `tools/start_blocks.py check`
+compares the rebuilt blocks with fresh traces; `tests/check_macos.sh --park`,
+`tests/test_start_blocks.py` and `tools/make_dropin.sh` run it.
+
 Additional primary references and synthetic host choices are recorded in
 [DOS-CONTRACT.md](DOS-CONTRACT.md). The optional mouse extension is treated as
 unavailable, not as successful hardware emulation. No external implementation

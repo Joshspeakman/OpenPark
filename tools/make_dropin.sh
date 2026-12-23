@@ -5,22 +5,27 @@
 #
 # The app holds the host, the launch window and a headless runner, compiled here and bound at load to the game library
 # (weakly: they run before it exists); the bundled clang, ld64.lld and Python that build the game on the player's Mac;
-# this project's tools, the pinned lifter and configuration; and unicorn's wheel. No game code, data or traces: setup
-# takes the player's GOG copy (the installed app, its game folder, or the .pkg), traces its start, makes the sound
-# drivers, translates and links it there (tools/dropin_build.py), and check_release.py fails the build otherwise.
-# The package is needed here only to build and check this tree (tools/build_app.sh with TP_NO_INSTALL=1).
+# the tools of this project that setup runs, the pinned lifter and configuration. No game code or data: setup takes the
+# player's GOG copy (the installed app, its game folder, or the .pkg), makes the sound drivers, translates and links it
+# there (tools/dropin_build.py). check_release.py fails the build otherwise, and on any emulator code: Unicorn traces the
+# start here, in development, and the app has only where the traced blocks are (tools/start_blocks.py). The licence texts of all of it are in Contents/Resources/Licenses (platform/setup/licenses.py; Help > Licenses).
+# The package is needed here only to build and check this tree (tools/build_app.sh with TP_NO_INSTALL=1). TP_RELEASE_DIR:
+# another output folder.
 set -euo pipefail
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-14.0}"
 cd "$(dirname "$0")/.."; ROOT="$PWD"; S="$ROOT/platform/setup"
 PKG="${1:?usage: tools/make_dropin.sh <package.pkg> <version tag>}"; TAG="${2:?usage: tools/make_dropin.sh <package.pkg> <version tag>}"
 NAME="Theme Park"; BIN=ThemePark; SLUG=OpenPark; REPO=Joshspeakman/OpenPark
-REL="$HOME/ProjectBuilds/theme-park-macos/release"; mkdir -p "$REL"
-TK="$HOME/ProjectBuilds/_toolkit/toolkit.tar.xz"; [ -f "$TK" ] || "$S/make_toolkit.sh" "$TK"
+REL="${TP_RELEASE_DIR:-$HOME/ProjectBuilds/theme-park-macos/release}"; mkdir -p "$REL"
+# (the toolkit, kept between builds: one per version of the script that makes it)
+TK="$HOME/ProjectBuilds/_toolkit/toolkit-$(shasum -a 256 "$S/make_toolkit.sh" | cut -c1-8).tar.xz"; [ -f "$TK" ] || "$S/make_toolkit.sh" "$TK"
 INC=vendor/freedom-force-recomp/recomp/runtime; GAMEDIR=work/extracted/payload/Contents/Resources/game
 echo "== the game, built and checked from the package (tools/build_app.sh, not installed)"
-TP_NO_INSTALL=1 TP_NO_DOWNLOADS=1 bash tools/build_app.sh "$PKG" > "$REL/build_app.log" 2>&1 || { tail -20 "$REL/build_app.log"; exit 1; }
+TP_NO_INSTALL=1 TP_NO_DOWNLOADS=1 TP_DATA="$PWD/build/dropin-data" bash tools/build_app.sh "$PKG" > "$REL/build_app.log" 2>&1 || { tail -20 "$REL/build_app.log"; exit 1; }
 GA=(work/app-release/game.a work/app-release-intro/game.a)
 O="$ROOT/build/dropin"; rm -rf "${O:?}"; mkdir -p "$O/host" "$O/runner"
+echo "== the list of the start's code blocks against this tree's traces"
+.venv/bin/python3 tools/start_blocks.py check "$GAMEDIR/GAME/MAIN.EXE" work/check-startup/trace.json "$GAMEDIR/GAME/INTRO.EXE" work/intro-trace/trace.json
 echo "== the host, the launch window and the runner"
 HOST=(platform/macos/main.m platform/macos/audio.m platform/macos/launcher.m platform/macos/platform_macos.c runtime/app_spec.c runtime/cinepak.c runtime/host.c
       runtime/sha256.c runtime/sb16.c runtime/verify.c runtime/view.c runtime/native_land.c runtime/native_draw.c runtime/qol.c runtime/walk.c
@@ -47,12 +52,14 @@ FW=(-framework Cocoa -framework QuartzCore -framework AVFoundation -framework Au
 clang -arch arm64 -o "$A/Contents/MacOS/$BIN" "$O"/host/*.o -Wl,-weak_library,"$O/host-libgame.dylib" -Wl,-export_dynamic "${FW[@]}" -lz
 clang -arch arm64 -o "$A/Contents/MacOS/tp-headless" "$O"/runner/*.o -Wl,-weak_library,"$O/runner-libgame.dylib" -Wl,-export_dynamic -lz
 echo "== setup files"
-R="$A/Contents/Resources/setup"; mkdir -p "$R/tools" "$R/openpark/tools" "$R/openpark/config" "$R/openpark/vendor" "$R/wheels"
+R="$A/Contents/Resources/setup"; mkdir -p "$R/tools" "$R/openpark/tools" "$R/openpark/config" "$R/openpark/vendor"
 cp "$S/setup.py" "$R/"; cp -R "$S/include" "$R/include"; cp "$TK" "$R/toolkit.tar.xz"
 cp tools/dropin_build.py tools/op_art.py "$R/tools/"
-cp tools/*.py "$R/openpark/tools/"; cp config/*.json "$R/openpark/config/"; cp -R vendor/freedom-force-recomp "$R/openpark/vendor/"
-tools/fetch_wheels.sh "$R/wheels"
-CODE="$(cat tools/*.py config/*.json "$S"/include/* $(find vendor/freedom-force-recomp -type f | sort) | shasum -a 256 | cut -d' ' -f1)"
+# (what tools/dropin_build.py runs, and extras.py for a dropped disc: main.m openFiles)
+USED=(tools/{build_game,disc_image,dos,export_image,extras,le,lift_dos,make_drivers,opera,start_blocks,survey,toolchain}.py
+      config/{drivers,extras,inputs,reference,start_blocks}.json)
+for f in "${USED[@]}"; do cp "$f" "$R/openpark/$f"; done; cp -R vendor/freedom-force-recomp "$R/openpark/vendor/"
+CODE="$(cat tools/dropin_build.py "${USED[@]}" "$S"/include/* $(find vendor/freedom-force-recomp -type f | sort) | shasum -a 256 | cut -d' ' -f1)"
 sed -e "s|@REPO@|$REPO|; s|@ASSET@|$SLUG.zip|" "$S/update.sh" > "$A/Contents/Resources/update"; chmod +x "$A/Contents/Resources/update"   # (the launch window's Updates row)
 python3 - "$R/game.json" "$CODE" "$TAG" <<'PY'
 import json, sys
@@ -90,6 +97,8 @@ cat > "$A/Contents/Info.plist" <<PLIST
     <key>LSHandlerRank</key><string>Alternate</string><key>LSItemContentTypes</key><array><string>public.folder</string><string>public.data</string></array></dict></array>
 </dict></plist>
 PLIST
+echo "== licences and the release check"
+python3 "$S/licenses.py" collect "$A" LICENSE
 python3 "$S/check_release.py" "$A" "$GAMEDIR" "$R/game.json"
 codesign --force --deep -s - "$A"; codesign -v "$A"
 echo "== packaging"

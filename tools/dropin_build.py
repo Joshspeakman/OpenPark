@@ -4,9 +4,9 @@ the player's own Theme Park on their Mac (recomp/setup/setup.py runs it as game.
 makes the app). No Xcode tools there: the app's own clang and ld64.lld, its headers (setup/include) and its Python.
 
   1. The tools, the pinned lifter and the configuration shipped in the app (setup/openpark) are copied into the work
-     folder (they write beside themselves); unicorn is installed there from the app's wheel (setup/wheels).
-  2. The game's start is surveyed and traced from the player's own executables, as tools/build_app.sh and
-     tests/check_macos.sh --park do (the traces hold the game's own bytes: the app ships none).
+     folder (they write beside themselves).
+  2. The player's own executables are surveyed, and the code blocks their start runs are read from them. The app ships
+     where those blocks are (config/start_blocks.json: addresses and lengths, tools/start_blocks.py), not their bytes.
   3. The HMI sound drivers are made from the game's own files (tools/make_drivers.py, with the app's headless runner).
   4. MAIN.EXE and INTRO.EXE are translated and compiled; the objects become <out>/libgame.dylib.
   5. Their images (tools/export_image.py) go beside it: MAIN.TPIMG, INTRO.TPIMG.
@@ -35,15 +35,12 @@ def main():
     shutil.copytree(a.setup / 'openpark', op, symlinks=True)
     w = op / 'work'
     w.mkdir(parents=True, exist_ok=True)
-    site = a.work / 'site'
+    runner = w / 'tp-headless'                             # run from here, like the tools: a copy has no download mark (quarantine)
+    shutil.copy(a.runner, runner)
     say(0.0, 'Getting the tools ready')
-    r = subprocess.run([sys.executable, '-m', 'pip', 'install', '-q', '--disable-pip-version-check', '--no-index', '--find-links',
-                        str(a.setup / 'wheels'), '--target', str(site), 'unicorn'], capture_output=True, text=True)
-    if r.returncode:
-        sys.exit('the tools could not be installed: ' + (r.stderr or r.stdout).strip()[-300:])
-    env = dict(os.environ, CC=str(a.llvm / 'clang'), TP_LD=str(a.llvm / 'ld64.lld'), TP_RUNNER=str(a.runner),
+    env = dict(os.environ, CC=str(a.llvm / 'clang'), TP_LD=str(a.llvm / 'ld64.lld'), TP_RUNNER=str(runner),
                TP_CFLAGS='--target=arm64-apple-macos14 -nostdlibinc -isystem %s' % shlex.quote(str(a.setup / 'include')),   # (paths with spaces)
-               PYTHONPATH=os.pathsep.join([str(site), os.environ.get('PYTHONPATH', '')]), DS_TEST='1', W32_AUDIO_MUTE='1')
+               DS_TEST='1', W32_AUDIO_MUTE='1')
     py, ref = sys.executable, op / 'vendor/freedom-force-recomp'
     main_exe, intro_exe = a.game / 'GAME/MAIN.EXE', a.game / 'GAME/INTRO.EXE'
 
@@ -53,15 +50,10 @@ def main():
         if r.returncode:
             sys.exit('%s failed: %s' % (Path(str(cmd[0])).name, (r.stderr or r.stdout).strip()[-400:]))
 
-    run(0.02, "Reading the game's code", op / 'tools/survey.py', main_exe, '--out', w / 'main-survey.json')
-    run(0.03, "Reading the game's code", op / 'tools/survey.py', intro_exe, '--out', w / 'intro-survey.json')
-    # the --park run's input and bounds (tests/check_macos.sh), with room for a slower Mac to reach the block bound
-    run(0.04, "Following the game's start", op / 'tools/trace_startup.py', main_exe, '--out', w / 'check-startup', '--quantum', '1000',
-        '--blocks', '8000000', '--seconds', '1200', '--keys', '60:1c0d,80:1454,82:1245,84:1f53,86:1454,88:1c0d,120:3b00,300:3d00',
-        '--clicks', '180:564:316,220:280:90', '--block-clicks', '2450000:72:310,2650000:568:316,2800000:604:380')
-    run(0.10, "Following the intro", op / 'tools/trace_startup.py', intro_exe, '--out', w / 'intro-trace', '--quantum', '1000',
-        '--blocks', '30000000', '--seconds', '2400')
-    run(0.20, "Making the sound drivers from the game's files", op / 'tools/make_drivers.py', main_exe, '--reference', ref, '--out', w)
+    for exe, name, trace in ((main_exe, 'main', 'check-startup'), (intro_exe, 'intro', 'intro-trace')):
+        run(0.01, "Reading the game's code", op / 'tools/start_blocks.py', 'trace', exe, '--out', w / trace / 'trace.json')   # (first: it knows the copy)
+        run(0.02, "Reading the game's code", op / 'tools/survey.py', exe, '--out', w / (name + '-survey.json'))
+    run(0.05, "Making the sound drivers from the game's files", op / 'tools/make_drivers.py', main_exe, '--reference', ref, '--out', w)
     run(0.55, "Translating the game's code", op / 'tools/build_game.py', main_exe, '--reference', ref, '--trace', w / 'check-startup/trace.json',
         '--survey', w / 'main-survey.json', '--out', w / 'app-release', '--opt=-O2', '--drivers', w, '--no-link')
     run(0.85, 'Translating the intro', op / 'tools/build_game.py', intro_exe, '--reference', ref, '--trace', w / 'intro-trace/trace.json',
