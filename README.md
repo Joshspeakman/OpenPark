@@ -123,7 +123,7 @@ For Apple Silicon Macs with macOS 14 or later. Nothing else to install.
 3. Give it your own copy of the game, GOG's Mac version: the installed Theme Park app, its game folder, or the package
    `theme_park_enUS_1_0_33010.pkg`. Drop it on the window or on the app's icon, choose it, or press Search. Your files
    aren't changed.
-4. Press **Set Up**. The app checks your copy and builds the game from it on your Mac: @MINUTES@ on an M1 Pro, once,
+4. Press **Set Up**. The app checks your copy and builds the game from it on your Mac: about 5 minutes on an M1 Pro, once,
    with 2 GB free.
 
 - **Files:** the game files, saves, extras and log are in `~/Games/Theme Park`. (`~/Games/ThemeParkNative` below is the

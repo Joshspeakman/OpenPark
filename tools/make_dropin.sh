@@ -7,8 +7,11 @@
 # (weakly: they run before it exists); the bundled clang, ld64.lld and Python that build the game on the player's Mac;
 # the tools of this project that setup runs, the pinned lifter and configuration. No game code or data: setup takes the
 # player's GOG copy (the installed app, its game folder, or the .pkg), makes the sound drivers, translates and links it
-# there (tools/dropin_build.py). check_release.py fails the build otherwise, and on any emulator code: Unicorn traces the
-# start here, in development, and the app has only where the traced blocks are (tools/start_blocks.py). The licence texts of all of it are in Contents/Resources/Licenses (platform/setup/licenses.py; Help > Licenses).
+# there (tools/dropin_build.py). Checked before it is packed:
+#   - tools/start_blocks.py: the app's list of the start's code blocks against this tree's Unicorn traces;
+#   - platform/setup/check_release.py: nothing of the game, no emulator code, and the licence texts of all of it in
+#     Contents/Resources/Licenses (platform/setup/licenses.py; Help > Licenses);
+#   - tools/check_dropin.sh: the app's setup, run on a copy of the game, translates it as this tree does.
 # The package is needed here only to build and check this tree (tools/build_app.sh with TP_NO_INSTALL=1). TP_RELEASE_DIR:
 # another output folder.
 set -euo pipefail
@@ -65,7 +68,7 @@ python3 - "$R/game.json" "$CODE" "$TAG" <<'PY'
 import json, sys
 c = {"name": "Theme Park", "folder": "Theme Park", "version": "GOG (Mac) 1.0", "title": "THEME PARK", "style": "bronze",
      "where": "Your Theme Park from GOG: the installed Theme Park app, its game folder, or GOG's Mac package (theme_park_enUS_1_0_33010.pkg)",
-     "minutes": 20, "space_gb": 2, "build_gb": 2, "exe": "GAME/MAIN.EXE",
+     "minutes": 5, "space_gb": 2, "build_gb": 2, "exe": "GAME/MAIN.EXE",
      "exe_sha256": {"fba72de2cee7f92dc26801ab2ee6a7c6f8c84aefb8cdab0da1fbcee532b5dc79": "GOG 1.0"},
      "inside": ["Contents/Resources/game"],
      "package": {"name": "theme_park_enUS_1_0_33010.pkg", "sha256": "942da3010a657c07621eb19c6f2dacbb71ce6f06c07f62914cb8f422e1305650",
@@ -101,6 +104,8 @@ echo "== licences and the release check"
 python3 "$S/licenses.py" collect "$A" LICENSE
 python3 "$S/check_release.py" "$A" "$GAMEDIR" "$R/game.json"
 codesign --force --deep -s - "$A"; codesign -v "$A"
+echo "== the app's own setup against this tree's build (a few minutes)"
+tools/check_dropin.sh "$A" "$GAMEDIR"
 echo "== packaging"
 PYV="$ROOT/.venv/bin/python3"; [ -x "$PYV" ] || { python3 -m venv "$ROOT/.venv"; "$PYV" -m pip install -q -r requirements.txt; }   # (the project's venv: tools/build_app.sh uses it too)
 "$PYV" -c 'import dmgbuild' 2>/dev/null || "$PYV" -m pip install -q dmgbuild
