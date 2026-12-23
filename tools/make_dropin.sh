@@ -57,7 +57,7 @@ cp "$S/setup.py" "$R/"; cp -R "$S/include" "$R/include"; cp "$TK" "$R/toolkit.ta
 cp tools/dropin_build.py tools/op_art.py "$R/tools/"
 # (what tools/dropin_build.py runs, and extras.py for a dropped disc: main.m openFiles)
 USED=(tools/{build_game,disc_image,dos,export_image,extras,le,lift_dos,make_drivers,opera,start_blocks,survey,toolchain}.py
-      config/{drivers,extras,inputs,reference,start_blocks}.json)
+      config/{drivers,extras,inputs,mapgeo,reference,start_blocks}.json)
 for f in "${USED[@]}"; do cp "$f" "$R/openpark/$f"; done; cp -R vendor/freedom-force-recomp "$R/openpark/vendor/"
 CODE="$(cat tools/dropin_build.py "${USED[@]}" "$S"/include/* $(find vendor/freedom-force-recomp -type f | sort) | shasum -a 256 | cut -d' ' -f1)"
 sed -e "s|@REPO@|$REPO|; s|@ASSET@|$SLUG.zip|" "$S/update.sh" > "$A/Contents/Resources/update"; chmod +x "$A/Contents/Resources/update"   # (the launch window's Updates row)

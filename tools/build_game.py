@@ -265,7 +265,7 @@ def main():
     # park map (config/mapgeo.json) read variables instead: tp_map_w (row stride), tp_map_shift (its log2)
     # and tp_map_ext (the playable size). Each site is an immediate, a shift count or an appended statement.
     geo_path = Path(__file__).resolve().parent.parent / 'config' / 'mapgeo.json'
-    if not args.prefix and geo_path.exists():
+    if not args.prefix:
         geo = {int(a, 16): v for a, v in json.loads(geo_path.read_text())['sites'].items()}
         tag_re = re.compile(r'^\s*/\* ([0-9a-f]{8}): ')
         done, failed = set(), set()
