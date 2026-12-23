@@ -13,7 +13,7 @@ HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "licenses")
 SETUP = os.path.join("Contents", "Resources", "setup")
 # text a library leaves in a binary it is built into: found and not listed in components.json, the check fails
 MARKS = {"OpenSSL": b"OpenSSL 3.", "SQLite": b"SQLite format 3", "Zstandard": b"Unknown frame descriptor", "Expat": b"expat_2.", "bzip2": b"bzip2/libbzip2",
-         "XZ Utils (liblzma)": b"liblzma", "libmpdec": b"libmpdec: internal error", "Tcl/Tk": b"tcl_library", "FFmpeg": b"libavcodec", "GLib": b"g_malloc0",
+         "XZ Utils (liblzma)": b"liblzma", "libmpdec": b"libmpdec: internal error", "Tcl/Tk": b"tcl_library", "FFmpeg": b"libavcodec", "GLib": b"G_MESSAGES_DEBUG",
          "SDL": b"SDL_VIDEODRIVER", "libpng": b"libpng version", "FreeType": b"FREETYPE_PROPERTIES", "UPX": b"UPX!", "Capstone": b"cs_disasm_iter"}
 # emulators: in a file's name, in a binary, or loaded by a Python file (its comments may name them)
 EMULATOR_NAME = re.compile(r"unicorn|qemu", re.I)
