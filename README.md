@@ -112,7 +112,27 @@ bash tests/check_native.sh work/extracted/payload/Contents/Resources/game/GAME/M
 bash tools/build_linux.sh       # installs ~/.local/bin/theme-park and a menu entry
 ```
 
-## Requirements (macOS)
+## Install (macOS)
+
+For Apple Silicon Macs with macOS 14 or later. Nothing else to install.
+
+1. Download `OpenPark.dmg` from [Releases](https://github.com/Joshspeakman/OpenPark/releases), open it and drag
+   **Theme Park** to Applications.
+2. Open the app. macOS stops it the first time, because it isn't signed with a paid Apple developer certificate: click
+   Done, then System Settings > Privacy & Security > **Open Anyway**.
+3. Give it your own copy of the game, GOG's Mac version: the installed Theme Park app, its game folder, or the package
+   `theme_park_enUS_1_0_33010.pkg`. Drop it on the window or on the app's icon, choose it, or press Search. Your files
+   aren't changed.
+4. Press **Set Up**. The app checks your copy and builds the game from it on your Mac: @MINUTES@ on an M1 Pro, once,
+   with 2 GB free.
+
+- **Files:** the game files, saves, extras and log are in `~/Games/Theme Park`. (`~/Games/ThemeParkNative` below is the
+  folder of a build from source.)
+- **Extras:** drop another release's disc image (`.cue`) on the app ([which discs](#extras-from-your-other-theme-park-discs)).
+- **Updates:** the launch window's Updates row downloads a new version and keeps your game, saves and settings.
+- **Licenses:** the app carries the tools setup needs (LLVM, Python, Capstone). Help > Licenses shows their licences.
+
+## Requirements for building (macOS)
 
 - An Apple Silicon Mac and Apple's command-line tools (`xcode-select --install`). Tested on macOS 27; a build
   targets the macOS it is built on (set `MACOSX_DEPLOYMENT_TARGET=26.0` for macOS 26).
@@ -120,7 +140,9 @@ bash tools/build_linux.sh       # installs ~/.local/bin/theme-park and a menu en
 - **Your own copy of the game:** GOG's Mac package `theme_park_enUS_1_0_33010.pkg`. `config/inputs.json` records
   the package's and executables' hashes, and the build checks them.
 
-## Build and install (macOS)
+<a id="build-and-install"></a>
+
+## Build from source (macOS)
 
 ```sh
 git clone https://github.com/Joshspeakman/OpenPark.git && cd OpenPark
@@ -195,9 +217,9 @@ now; the Windows and Linux apps do not have it yet.)
   `platform/macos/platform_macos.c` and `runtime/platform_posix.c`.
 - **The app:** `platform/macos/` is the Mac app: launcher, Core Animation presentation, Core Audio and input.
   `platform/sdl/` is the Windows and Linux app (SDL2).
-- **Verification:** the Unicorn engine is used only during development, as a differential oracle. The CPU-written
-  memory, registers, port traffic and frames of the recompiled code are compared with the x86 original. See
-  [DOS contract](docs/DOS-CONTRACT.md) and [provenance](docs/PROVENANCE.md).
+- **Verification:** during development the Unicorn engine is a differential oracle: the CPU-written memory, registers,
+  port traffic and frames of the recompiled code are compared with the x86 original. The downloaded app carries no
+  Unicorn. See [DOS contract](docs/DOS-CONTRACT.md) and [provenance](docs/PROVENANCE.md).
 
 `tests/check.sh` runs the parser and Python-host unit tests with no game files; the instruction tests
 (`tools/check_cpu.py`) run in CI and in `tests/check_macos.sh`. `tests/check_macos.sh` adds the native-routine
