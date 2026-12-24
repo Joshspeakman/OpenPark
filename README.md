@@ -28,7 +28,7 @@ this repository contains no game code, data or art.
 | ![The Display page](docs/screenshots/launcher-display.jpg) | ![The Sound page](docs/screenshots/launcher-sound.jpg) |
 |---|---|
 
-**Status: beta 1.4.** The intro and the whole game run natively, at the original's pace. The recompiled code is
+**Status: beta 1.5.** The intro and the whole game run natively, at the original's pace. The recompiled code is
 checked against the original x86 code: scripted runs and long random-play runs match it. See [the port audit](docs/reports/2026-10-18-port-audit.md)
 for coverage, the original developers' unfinished features, and a modding map.
 
@@ -190,7 +190,7 @@ python3 tools/extras.py --list                                            # what
 | PC demo floppy (1994) | Recognised: a pre-release build ([the editions report](docs/reports/2026-10-19-other-editions.md)) |
 | DOS PC CD | The same data as GOG's release |
 
-## Known limitations (beta 1.4)
+## Known limitations (beta 1.5)
 
 - **Visitor View** is experimental.
 - **Untested areas:** about half the game's functions have run in testing so far. The audit lists the areas not
