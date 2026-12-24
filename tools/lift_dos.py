@@ -31,19 +31,6 @@ def create_lifter(reference, image, output):
         code_linear = staticmethod(lambda address: address)
         hooks, overrides = {}, {}
 
-        def collect(self, f, extra=()):
-            result = {}
-            pc = f
-            for _ in range(512):
-                i = self.ins(pc)
-                if i is None:
-                    break
-                result[pc] = i
-                pc += i.size
-                if i.mnemonic.startswith(('j', 'loop')) or i.mnemonic in ('call', 'ret', 'retf', 'int', 'iretd', 'hlt', 'ud2'):
-                    break
-            return result
-
         def rreg(self, n):
             return 'tp_seg[%d]' % SEGS.index(n) if n in SEGS else super().rreg(n)
 

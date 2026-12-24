@@ -91,5 +91,34 @@ class Real(unittest.TestCase):
         self.fits('INTRO.EXE', 'intro-trace')
 
 
+class BlockRules(unittest.TestCase):
+    """tools/build_game.py block_end, where a block nobody traced ends, against the measurements (tools/measure_blocks.py)."""
+    def test_a_rule_that_does_not_fit_is_named(self):
+        import measure_blocks as mb
+        # nop, mov es, ax | nop, jmp $; then one block that runs past the load and one that ends at a nop
+        self.assertEqual(mb.measure({'4096': ['908ec0'], '4099': ['90ebfe']})[2], [])
+        self.assertEqual(mb.measure({'4096': ['908ec090ebfe']})[2], ['0x1000 runs past mov es, eax'])
+        self.assertEqual(mb.measure({'4096': ['9090']})[2], ['0x1000 ends at nop '])
+
+    def test_probe(self):
+        try:
+            import unicorn  # noqa: F401 (the development oracle)
+        except ImportError as e:
+            self.skipTest(str(e))
+        import measure_blocks as mb
+        for name, code in mb.PROBES.items():
+            code = bytes.fromhex(code)
+            self.assertEqual(mb.probe(code), bool(mb.block_end(list(mb.md.disasm(code, mb.AT))[-1])), name)
+
+    def test_traces(self):
+        import measure_blocks as mb
+        for trace in ('check-startup', 'intro-trace'):
+            path = ROOT / 'work' / trace / 'trace.json'
+            if not path.exists():
+                self.skipTest('no trace here')
+            variants = {k: v for k, v in json.loads(path.read_text())['variants'].items() if int(k) >= BASE}
+            self.assertEqual(mb.measure(variants)[2], [])
+
+
 if __name__ == '__main__':
     unittest.main()

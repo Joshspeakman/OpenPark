@@ -28,6 +28,40 @@ import toolchain
 SYNTHETIC = {0xf000: bytes.fromhex('cf'), 0xf010: bytes.fromhex('0fa90fa1071f619dc3')}
 TERMINAL = ('ret', 'retf', 'iretd', 'hlt', 'ud2')
 
+# Where a block of code ends. The timer and the governor count blocks, and the checks compare those counts with the
+# development oracle's, so the blocks nobody traced are cut the way the traced ones are. The counts behind each rule:
+# docs/PROVENANCE.md, "Where a block ends"; tools/measure_blocks.py takes them again.
+TRANSFERS = ('call', 'ret', 'retf', 'iretd', 'int', 'int1', 'int3', 'into', 'hlt', 'ud2', 'lcall', 'ljmp')   # (and every j* and loop*)
+REPEATED = ('movs', 'stos', 'lods', 'scas', 'cmps')
+PREFIXES = (0xf0, 0xf2, 0xf3, 0x66, 0x67, 0x26, 0x2e, 0x36, 0x3e, 0x64, 0x65)
+# The longest run without such an end is 210 instructions, in either executable. A block is cut at 256, so that a wrong
+# seed (data taken for code) can't make one of a whole table; the rest carries on as the next block.
+LONGEST = 256
+LONGEST_DRIVER = 64     # a driver image has a seed at every byte: short blocks keep that small
+
+
+def block_end(i):
+    """Which rule ends a block after instruction i, or None."""
+    mn = i.mnemonic
+    if mn.startswith(('j', 'loop')) or mn in TRANSFERS:
+        return 'transfer'                   # what comes next is the target's, a handler's or nothing: the C returns or stops here
+    if mn in ('sti', 'popfd'):
+        return 'interrupts'                 # may let a waiting interrupt in
+    prefixes = set()
+    for b in i.bytes:
+        if b not in PREFIXES:
+            break
+        prefixes.add(b)
+    # (Capstone names no REPNE on MOVS/STOS. The oracle also ends a block at REP INS; the game's only one, 0x187eee, runs on.)
+    if prefixes & {0xf2, 0xf3} and mn.split()[-1][:4] in REPEATED:
+        return 'repeat'
+    if mn in ('lds', 'les', 'lss'):
+        return 'segment'
+    if mn in ('mov', 'pop') and i.operands and i.operands[0].type == X.X86_OP_REG and \
+            i.reg_name(i.operands[0].reg) in ('ds', 'es', 'ss'):
+        return 'segment'                    # (FS and GS don't end one)
+    return None
+
 
 def successors(i):
     mn, nxt = i.mnemonic, i.address + i.size
@@ -147,34 +181,19 @@ def main():
         return region_cache[pc]
 
     def collect(address):
-        """Block extent following QEMU/Unicorn's x86 translation-block rules, so
-        block counts (and the deterministic scheduler) match the oracle: end at
-        control transfers, after a REP string instruction, after loading
-        DS/ES/SS/CS, after POPF/STI, and at 512 instructions or ~4 KiB."""
+        """The instructions of the block at address, for code no trace covers: up to the first one that ends a block
+        (block_end: a transfer of control, a repeated string instruction, a load of DS, ES or SS, STI or POPFD), or
+        LONGEST of them. The rules are measured on the blocks both executables ran (docs/PROVENANCE.md)."""
         out, pc = {}, address
         inside = region_of(address)
-        limit = 64 if inside else 512        # driver blocks: every offset is a seed; keep them short
-        while (inside and region_of(pc) == inside or not inside and lo <= pc < hi) and len(out) < limit and pc - address < 4064:
+        limit = LONGEST_DRIVER if inside else LONGEST
+        while (inside and region_of(pc) == inside or not inside and lo <= pc < hi) and len(out) < limit:
             i = region_ins(pc) if inside else lifter.ins(pc)
             if i is None:
                 break
             out[pc] = i
             pc += i.size
-            mn = i.mnemonic
-            if mn.startswith(('j', 'loop')) or mn in ('call', 'ret', 'retf', 'iretd', 'int', 'int1', 'int3', 'into',
-                                                      'hlt', 'ud2', 'popfd', 'popf', 'sti', 'lcall', 'ljmp'):
-                break
-            prefixes = set()
-            for b in i.bytes:
-                if b not in (0xf0, 0xf2, 0xf3, 0x66, 0x67, 0x26, 0x2e, 0x36, 0x3e, 0x64, 0x65):
-                    break
-                prefixes.add(b)
-            if prefixes & {0xf2, 0xf3} and mn.split()[-1][:4] in ('movs', 'stos', 'lods', 'scas', 'cmps', 'ins', 'outs'):
-                break
-            if mn in ('lds', 'les', 'lss'):
-                break
-            if mn in ('mov', 'pop') and i.operands and i.operands[0].type == X.X86_OP_REG and \
-                    i.reg_name(i.operands[0].reg) in ('ds', 'es', 'ss', 'cs'):
+            if block_end(i):
                 break
         return out
 

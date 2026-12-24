@@ -67,6 +67,48 @@ An executable with another hash is refused. `tools/start_blocks.py check`
 compares the rebuilt blocks with fresh traces; `tests/check_macos.sh --park`,
 `tests/test_start_blocks.py` and `tools/make_dropin.sh` run it.
 
+## Where a block ends (`tools/build_game.py`, `block_end`)
+
+The game's timer counts code blocks, and the checks compare those counts with
+the development oracle's. Blocks the traces have keep their traced extents. The
+rest are cut by the rules below, which come from the traces: MAIN.EXE's 3,640
+blocks and INTRO.EXE's 809 (this project's own interrupt stub left out). Each
+rule was counted both ways, blocks that end at such an instruction and blocks
+that run past one. `tools/measure_blocks.py` counts them again.
+
+| Instruction | MAIN.EXE ends / runs past | INTRO.EXE ends / runs past |
+|---|---|---|
+| Transfer of control: jumps, loops, CALL, RET, RETF, IRET, INT | 3,545 / 0 | 758 / 0 |
+| Repeated string instruction (REP MOVS, STOS, SCAS) | 40 / 0 | 12 / 0 |
+| Load of DS or ES (MOV, POP) | 52 / 0 | 37 / 0 |
+| STI | 2 / 0 | 1 / 0 |
+| The one instruction after STI, where nothing else ended the block | 1 | 1 |
+| For comparison: a string instruction without REP | 0 / 560 | 0 / 38 |
+| For comparison: load of FS or GS (POP, LFS) | 0 / 10 | 0 / 6 |
+| For comparison: CLI | 0 / 1 | none ran |
+
+What the traces don't have:
+
+- **INT1, INT3, INTO, HLT, UD2, far CALL and JMP** count as transfers of control
+  because the translated C hands over to the target or stops there.
+- **LDS, LES, LSS, MOV and POP to SS, POPFD, REP LODS and REP CMPS** are in code
+  the traces don't reach. `measure_blocks.py probe` runs a few bytes of its own
+  through the oracle and watches, from outside, where the block ends: after each
+  of these it does, and after LFS, a load of FS and CLI it doesn't.
+- **REP INS** ends a block in that probe too. The rules leave it out: the game has
+  one (0x187eee, which reads the palette back), and its block counts as one
+  instead of two.
+- **The longest block** is this project's own limit, 256 instructions. The longest
+  run in either executable is 210, so no block of the game is cut by it; it keeps
+  data mistaken for code from becoming one huge block. In a sound driver's image,
+  where a block starts at every byte, the limit is 64.
+
+The first version of these rules (2026-10-16) called them QEMU/Unicorn's and had
+limits of 512 instructions and about 4 KiB; the repository doesn't record where
+they came from. On 2026-12-23 every rule was measured as above, without looking
+at the oracle's source, and the two limits were replaced. The translated C of
+both executables came out byte for byte the same.
+
 Additional primary references and synthetic host choices are recorded in
 [DOS-CONTRACT.md](DOS-CONTRACT.md). The optional mouse extension is treated as
 unavailable, not as successful hardware emulation. No external implementation
