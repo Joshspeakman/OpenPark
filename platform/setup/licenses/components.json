@@ -1,5 +1,5 @@
 {
- "about": "What a drag-and-drop app carries besides the game's own port, for licenses.py: 'covers' names the shipped files (app:, toolkit: = inside toolkit.tar.xz, wheel: = in a Python wheel), 'inside' a library built into another component's binary, 'marks' text found in such a binary, 'texts' the licence files in this folder.",
+ "about": "What a drag-and-drop app carries besides the game's own port, for licenses.py: 'covers' names the shipped files (app:, toolkit: = inside toolkit.tar.xz, wheel: = in a Python wheel), 'inside' a library built into another component's binary, 'texts' the licence files in this folder.",
  "components": [
   {
    "name": "OpenPark",
@@ -21,14 +21,44 @@
    "url": "https://github.com/llvm/llvm-project/tree/llvmorg-23.1.5",
    "use": "Setup compiles and links the translated game with it, as separate programs.",
    "texts": [
-    "LLVM.txt",
-    "LLVM regex.txt",
-    "BLAKE3.txt",
-    "xxHash.txt"
+    "LLVM.txt"
    ],
    "covers": [
     "toolkit:llvm/"
    ]
+  },
+  {
+   "name": "BLAKE3",
+   "version": "",
+   "license": "CC0-1.0 or Apache-2.0",
+   "url": "https://github.com/BLAKE3-team/BLAKE3",
+   "use": "Built into clang and lld.",
+   "texts": [
+    "BLAKE3.txt"
+   ],
+   "inside": "LLVM (clang and lld)"
+  },
+  {
+   "name": "xxHash",
+   "version": "",
+   "license": "BSD-2-Clause",
+   "url": "https://github.com/Cyan4973/xxHash",
+   "use": "Built into clang and lld.",
+   "texts": [
+    "xxHash.txt"
+   ],
+   "inside": "LLVM (clang and lld)"
+  },
+  {
+   "name": "LLVM's regular expressions",
+   "version": "",
+   "license": "BSD (Henry Spencer, OpenBSD)",
+   "url": "https://github.com/llvm/llvm-project/tree/llvmorg-23.1.5/llvm/lib/Support",
+   "use": "Built into clang and lld.",
+   "texts": [
+    "LLVM regex.txt"
+   ],
+   "inside": "LLVM (clang and lld)"
   },
   {
    "name": "Zstandard",
@@ -39,10 +69,51 @@
    "texts": [
     "Zstandard.txt"
    ],
-   "inside": "LLVM (clang and lld)",
-   "marks": [
-    "Unknown frame descriptor"
-   ]
+   "inside": "LLVM (clang and lld)"
+  },
+  {
+   "name": "Polly",
+   "version": "",
+   "license": "Apache-2.0 WITH LLVM-exception, older parts NCSA",
+   "url": "https://github.com/llvm/llvm-project/tree/llvmorg-23.1.5/polly",
+   "use": "The loop optimizer built into clang and lld.",
+   "texts": [
+    "Polly.txt"
+   ],
+   "inside": "LLVM (clang and lld)"
+  },
+  {
+   "name": "isl",
+   "version": "",
+   "license": "MIT",
+   "url": "https://libisl.sourceforge.io",
+   "use": "Built into Polly.",
+   "texts": [
+    "isl.txt"
+   ],
+   "inside": "LLVM (clang and lld)"
+  },
+  {
+   "name": "IMath",
+   "version": "",
+   "license": "MIT",
+   "url": "https://github.com/creachadair/imath",
+   "use": "Built into isl.",
+   "texts": [
+    "IMath.txt"
+   ],
+   "inside": "LLVM (clang and lld)"
+  },
+  {
+   "name": "ConvertUTF",
+   "version": "",
+   "license": "Unicode",
+   "url": "https://github.com/llvm/llvm-project/blob/llvmorg-23.1.5/llvm/lib/Support/ConvertUTF.cpp",
+   "use": "Unicode, Inc.'s conversion code, built into clang and lld.",
+   "texts": [
+    "ConvertUTF.txt"
+   ],
+   "inside": "LLVM (clang and lld)"
   },
   {
    "name": "Python",
@@ -66,10 +137,7 @@
    "texts": [
     "OpenSSL.txt"
    ],
-   "inside": "Python",
-   "marks": [
-    "OpenSSL 3."
-   ]
+   "inside": "Python"
   },
   {
    "name": "SQLite",
@@ -80,10 +148,7 @@
    "texts": [
     "SQLite.txt"
    ],
-   "inside": "Python",
-   "marks": [
-    "SQLite format 3"
-   ]
+   "inside": "Python"
   },
   {
    "name": "Expat",
@@ -94,10 +159,7 @@
    "texts": [
     "Expat.txt"
    ],
-   "inside": "Python",
-   "marks": [
-    "expat_2."
-   ]
+   "inside": "Python"
   },
   {
    "name": "libffi",
@@ -119,10 +181,7 @@
    "texts": [
     "libmpdec.txt"
    ],
-   "inside": "Python",
-   "marks": [
-    "libmpdec: internal error"
-   ]
+   "inside": "Python"
   },
   {
    "name": "bzip2",
@@ -133,10 +192,7 @@
    "texts": [
     "bzip2.txt"
    ],
-   "inside": "Python",
-   "marks": [
-    "bzip2/libbzip2"
-   ]
+   "inside": "Python"
   },
   {
    "name": "XZ Utils (liblzma)",
@@ -147,10 +203,7 @@
    "texts": [
     "XZ Utils.txt"
    ],
-   "inside": "Python",
-   "marks": [
-    "liblzma"
-   ]
+   "inside": "Python"
   },
   {
    "name": "libuuid",
@@ -160,6 +213,28 @@
    "use": "Built into Python.",
    "texts": [
     "libuuid.txt"
+   ],
+   "inside": "Python"
+  },
+  {
+   "name": "HACL*",
+   "version": "",
+   "license": "MIT",
+   "url": "https://hacl-star.github.io",
+   "use": "Built into Python.",
+   "texts": [
+    "HACL.txt"
+   ],
+   "inside": "Python"
+  },
+  {
+   "name": "BLAKE2",
+   "version": "",
+   "license": "CC0-1.0",
+   "url": "https://blake2.net",
+   "use": "Built into Python.",
+   "texts": [
+    "BLAKE2.txt"
    ],
    "inside": "Python"
   },

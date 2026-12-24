@@ -12,9 +12,15 @@ import json, os, re, shutil, sys, tarfile
 HERE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "licenses")
 SETUP = os.path.join("Contents", "Resources", "setup")
 # text a library leaves in a binary it is built into: found and not listed in components.json, the check fails
-MARKS = {"OpenSSL": b"OpenSSL 3.", "SQLite": b"SQLite format 3", "Zstandard": b"Unknown frame descriptor", "Expat": b"expat_2.", "bzip2": b"bzip2/libbzip2",
-         "XZ Utils (liblzma)": b"liblzma", "libmpdec": b"libmpdec: internal error", "Tcl/Tk": b"tcl_library", "FFmpeg": b"libavcodec", "GLib": b"G_MESSAGES_DEBUG",
-         "SDL": b"SDL_VIDEODRIVER", "libpng": b"libpng version", "FreeType": b"FREETYPE_PROPERTIES", "UPX": b"UPX!", "Capstone": b"cs_disasm_iter"}
+MARKS = {
+    # what LLVM's clang and lld, and Python, can hold
+    "Polly": b"-polly-", "isl": b"/External/isl/", "IMath": b"sioimath", "Zstandard": b"ZSTD_CCtx", "xxHash": b"XXH3", "BLAKE3": b"llvm_blake3",
+    "LLVM's regular expressions": b"llvm_regcomp", "ConvertUTF": b"ConvertUTF", "OpenSSL": b"OPENSSL_init_ssl", "SQLite": b"SQLite format 3", "Expat": b"expat_2.",
+    "libffi": b"ffi_call", "libmpdec": b"mpd_qadd", "bzip2": b"libbzip2: internal error", "XZ Utils (liblzma)": b"lzma_code", "libuuid": b"__uuid_generate_time",
+    "HACL*": b"Hacl_Hash", "BLAKE2": b"blake2b_",
+    # others that could come with a new toolkit or library
+    "Tcl/Tk": b"tcl_library", "FFmpeg": b"libavcodec", "GLib": b"G_MESSAGES_DEBUG", "SDL": b"SDL_VIDEODRIVER", "libpng": b"libpng version", "zlib": b" inflate 1.",
+    "FreeType": b"FREETYPE_PROPERTIES", "UPX": b"UPX!", "Capstone": b"cs_disasm_iter"}
 # emulators: in a file's name, in a binary, or loaded by a Python file (its comments may name them)
 EMULATOR_NAME = re.compile(r"unicorn|qemu", re.I)
 EMULATOR_CODE = (b"uc_emu_start", b"QEMU", b"qemu")

@@ -14,6 +14,9 @@ sys.path.insert(0, str(ROOT / 'platform/setup'))
 import licenses
 
 MACHO = b'\xcf\xfa\xed\xfe'
+# what the toolkit's programs really hold
+IN_LLVM = ('Polly', 'isl', 'IMath', 'Zstandard', 'xxHash', 'BLAKE3', "LLVM's regular expressions", 'ConvertUTF')
+IN_PYTHON = ('OpenSSL', 'SQLite', 'Expat', 'libffi', 'libmpdec', 'bzip2', 'XZ Utils (liblzma)', 'libuuid', 'HACL*', 'BLAKE2')
 
 
 class Licenses(unittest.TestCase):
@@ -30,7 +33,8 @@ class Licenses(unittest.TestCase):
         self.setup = self.app / 'Contents/Resources/setup'
         (self.setup / 'openpark/tools').mkdir(parents=True)
         (self.app / 'Contents/Info.plist').write_text('plist')
-        self.toolkit = {'llvm/bin/clang-23': MACHO + b'Unknown frame descriptor', 'python/bin/python3.12': MACHO + b'OpenSSL 3.5 SQLite format 3 expat_2.9',
+        self.toolkit = {'llvm/bin/clang-23': MACHO + b' '.join(licenses.MARKS[n] for n in IN_LLVM),
+                        'python/bin/python3.12': MACHO + b' '.join(licenses.MARKS[n] for n in IN_PYTHON),
                         'python/lib/python3.12/site-packages/capstone/lib/libcapstone.dylib': MACHO + b'cs_disasm_iter',
                         'python/lib/python3.12/site-packages/pip/__init__.py': b'',
                         'python/lib/python3.12/site-packages/pip-26.2.2.dist-info/licenses/LICENSE.txt': b'pip licence ' * 30}
@@ -80,6 +84,15 @@ class Licenses(unittest.TestCase):
         self.toolkit['python/bin/python3.12'] += b'tcl_library'
         self.build()
         self.assertTrue(any('Tcl/Tk' in p for p in self.problems()))
+
+    def test_every_library_in_the_tools_is_listed(self):
+        everything = self.spec['components']
+        for name in IN_LLVM + IN_PYTHON:
+            with self.subTest(name):
+                self.spec['components'] = [c for c in everything if c['name'] != name]
+                self.assertEqual(len(self.spec['components']), len(everything) - 1)
+                self.save()
+                self.assertTrue(any('has %s built in' % name in p for p in self.problems()))
 
     def test_listed_but_not_shipped(self):
         del self.toolkit['python/lib/python3.12/site-packages/capstone/lib/libcapstone.dylib']
