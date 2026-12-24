@@ -122,6 +122,8 @@ def main():
                 number=m.run_blocks(min(args.quantum,args.blocks-host.blocks))
                 if number:host.interrupt(number)
                 host.advance_blocks(m.blocks_run)
+            if host.blocks<args.blocks:                 # (a busy machine: a cut-off trace is no trace to build or compare with)
+                raise SystemExit('trace_startup.py: only %d of %d blocks in %g seconds; run it again or give --seconds more'%(host.blocks,args.blocks,args.seconds))
         else:
             m.uc.emu_start(image.entry, 0, timeout=int(args.seconds*1000000), count=args.instructions)
     except (Stop, UcError) as e:
